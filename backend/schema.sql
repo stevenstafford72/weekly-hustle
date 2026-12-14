@@ -4,13 +4,17 @@ CREATE TABLE jobs (
     is_hustle BOOLEAN NOT NULL DEFAULT TRUE,
     pay_type TEXT NOT NULL CHECK (pay_type IN ('salary', 'hourly', 'per_gig')),
     hourly_rate DECIMAL(10,2) CHECK (hourly_rate >= 0),
+    job_type TEXT DEFAULT 'other',
+    gets_tips BOOLEAN NOT NULL DEFAULT FALSE,
+    color TEXT,
+    notes TEXT DEFAULT '',
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 
 CREATE TABLE shifts (
     id SERIAL PRIMARY KEY,
-    job_id INT NOT NULL REFERENCES jobs(id),
+    job_id INT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
     shift_date DATE NOT NULL,
     start_time TIME,
     end_time TIME,
@@ -18,7 +22,6 @@ CREATE TABLE shifts (
     actual_minutes INT CHECK (actual_minutes >= 0),
     pay_amount DECIMAL(10,2) CHECK (pay_amount >= 0),
     tips DECIMAL(10,2) NOT NULL DEFAULT 0 CHECK (tips >= 0),
-    job_id INTEGER REFERENCES jobs(id) ON DELETE CASCADE
     status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN ('planned', 'completed', 'cancelled')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK ((start_time IS NULL) = (end_time IS NULL))

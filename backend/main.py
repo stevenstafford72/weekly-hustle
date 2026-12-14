@@ -10,12 +10,11 @@ import psycopg
 from psycopg.rows import dict_row
 from dotenv import load_dotenv
 from fastapi import FastAPI
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from decimal import Decimal
 
 load_dotenv()
 DATABASE_URL = os.getenv("DATABASE_URL")
-print(f"DATABASE_URL: {DATABASE_URL}")
 
 app = FastAPI(title="Weekly Hustle")
 
@@ -34,9 +33,12 @@ def get_conn():
 class JobCreate(BaseModel):
     name: str
     is_hustle: bool = True
+    job_type: str = 'other'
     pay_type: Literal["salary", "hourly", "per_gig"]
     hourly_rate: Decimal | None = Field(default=None, ge=0)
-    
+    gets_tips: bool = False
+    color: str | None = None
+    notes: str = ""
 
 class Job(JobCreate):
     id: int
@@ -51,6 +53,13 @@ class ShiftCreate(BaseModel):
     pay_amount: Decimal | None = Field(default=None, ge=0) 
     tips: Decimal = Field(default=Decimal("0"), ge=0)
     status: Literal["planned", "completed", "cancelled"] = "planned"
+
+    # Mirrors schema.sql: CHECK ((start_time IS NULL) = (end_time IS NULL))
+    @model_validator(mode="after")
+    def _start_and_end_time_together(self):
+        if (self.start_time is None) != (self.end_time is None):
+            raise ValueError("start_time and end_time must both be set or both be empty")
+        return self
 
 
 class Shift(ShiftCreate):
@@ -76,11 +85,11 @@ def create_job(job: JobCreate):
     with get_conn() as conn:
         row = conn.execute(
             """
-            INSERT INTO jobs (name, is_hustle, pay_type, hourly_rate)
-            VALUES (%s, %s, %s, %s)
-            RETURNING id, name, is_hustle, pay_type, hourly_rate
+            INSERT INTO jobs (name, is_hustle, pay_type, hourly_rate, gets_tips, color, notes)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            RETURNING id, name, is_hustle, pay_type, hourly_rate, gets_tips, color, notes
             """,
-            (job.name, job.is_hustle, job.pay_type, job.hourly_rate),
+            (job.name, job.is_hustle, job.pay_type, job.hourly_rate, job.gets_tips, job.color, job.notes),
         ).fetchone()
     return row
 
@@ -90,8 +99,8 @@ def update_job(job_id: int, job: JobCreate):
         row = conn.execute(
             """
             UPDATE jobs
-            Set name = %s, is_hustle = %s, pay_type = %s, hourly_rate = %s
-            WHERE id = %s
+            Set name = %s, is_hustle = %s, pay_type = %s, hourly_rate = %s, get_tips = %s, color = %s, notes = %s
+            WHERE id = %s 
             RETURNING id, name, is_hustle, pay_type, hourly_rate
             """,
             (job.name, job.is_hustle, job.pay_type, job.hourly_rate, job_id),
