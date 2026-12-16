@@ -31,7 +31,6 @@ export default function HustleActions({ jobs: realJobs = [], onCreateShift, onDe
   }
 
   async function updateJob(id, data) {
-    console.log(data)
     return onUpdateJob(id,data);
   }
 

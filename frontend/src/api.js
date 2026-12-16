@@ -39,7 +39,6 @@ export async function updateJob(id, job) {
         body: JSON.stringify(job)
     });
     if (!response.ok) {
-        console.log(job)
             throw new Error(`Request failed: ${response.status}`)
         }
         return await response.json();

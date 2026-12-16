@@ -90,6 +90,32 @@ def test_create_job_with_unknown_pay_type_stores_nothing(client, db, full_job):
     assert count_rows(db, "jobs") == 0
 
 
+def test_job_created_with_color_and_notes_returns_both_on_get(client):
+    # Arrange
+    payload = {"name": "Painting", "pay_type": "hourly", "color": "#4f7cf7", "notes": "Bring ladder"}
+
+    # Act
+    client.post("/jobs", json=payload)
+    jobs = client.get("/jobs").json()
+
+    # Assert
+    assert jobs[0]["color"] == "#4f7cf7"
+    assert jobs[0]["notes"] == "Bring ladder"
+
+
+def test_create_job_without_the_new_fields_gets_defaults(client):
+    # Arrange: only the required fields
+    payload = {"name": "Odd jobs", "pay_type": "hourly"}
+
+    # Act
+    response = client.post("/jobs", json=payload)
+
+    # Assert
+    assert response.status_code == 201
+    job = response.json()
+    assert (job["color"], job["job_type"], job["gets_tips"], job["notes"]) == (None, "other", False, "")
+
+
 # --- GET /jobs ----------------------------------------------------------------
 
 

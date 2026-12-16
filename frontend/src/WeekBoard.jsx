@@ -6,6 +6,9 @@ import { Circle, CircleAlertIcon, CircleCheckBigIcon, CircleCheckIcon } from "lu
 
 
 
+// Dot color for jobs that have no color set (matches the Gray swatch)
+const DEFAULT_JOB_COLOR = "#8a8f98";
+
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 
@@ -134,7 +137,6 @@ export default function WeekBoard({
     };
   });
 
-  const [isChecked, setChecked] = useState(false);
 
 
   return (
@@ -185,7 +187,7 @@ export default function WeekBoard({
               </div>
              
               <div className="card-job">
-                <span className="dot" />
+                <span className="dot" style={{ "--dot": s.job_color || DEFAULT_JOB_COLOR }} aria-hidden="true" />
                 {s.job_name ?? "Unknown"}
               </div>
               

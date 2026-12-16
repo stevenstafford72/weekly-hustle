@@ -139,6 +139,16 @@
   pointer-events: auto;
 }
 
+.dot {
+  flex-shrink: 0;
+  align-self: center;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
 .card-job {
   position: relative;
   display: flex;
