@@ -477,7 +477,7 @@ export const EMPTY_JOB = {
   is_hustle: true, // false = main job (context for reports, hidden from Add shift)
   job_type: "delivery",
   pay_type: "hourly",
-  pay_rate: null,
+  hourly_rate: null,
   gets_tips: false,
   color: JOB_COLORS[0].value,
   notes: "",

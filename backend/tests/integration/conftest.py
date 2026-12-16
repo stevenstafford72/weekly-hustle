@@ -1,0 +1,128 @@
+"""Fixtures for integration tests: a real Postgres (Docker) behind the real API.
+
+Only tests under tests/integration/ see these fixtures. Unit tests cannot reach
+the database, even by accident.
+"""
+
+import os
+from decimal import Decimal
+from pathlib import Path
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from psycopg.rows import dict_row
+
+from db_guard import UnsafeTestDatabaseUrl, ensure_safe_test_db_url
+from main import app, get_db
+
+SCHEMA_SQL = Path(__file__).resolve().parents[2] / "schema.sql"
+START_DB_HINT = "docker compose -f docker-compose.test.yml up -d --wait"
+
+
+@pytest.fixture(scope="session")
+def test_db_url():
+    """The test database URL, checked by the safety guard before anything connects."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip(
+            "TEST_DATABASE_URL is not set. Add it to .env (see .env.example) "
+            f"and start the test DB: {START_DB_HINT}"
+        )
+    try:
+        ensure_safe_test_db_url(url)
+    except UnsafeTestDatabaseUrl as exc:
+        # pytest.exit stops the WHOLE run: no test gets a chance to touch the DB.
+        pytest.exit(str(exc), returncode=1)
+    return url
+
+
+@pytest.fixture(scope="session")
+def _schema(test_db_url):
+    """Rebuild the tables from schema.sql once per run.
+
+    The test DB then matches schema.sql exactly, so a broken or drifting
+    schema.sql fails the tests instead of going unnoticed.
+    """
+    schema = SCHEMA_SQL.read_text()
+    try:
+        # connect_timeout: with the container stopped, Windows silently drops the
+        # connection attempt. Without a timeout the run would hang instead of
+        # telling you to start Docker.
+        with psycopg.connect(test_db_url, autocommit=True, connect_timeout=5) as conn:
+            conn.execute("DROP SCHEMA public CASCADE")
+            conn.execute("CREATE SCHEMA public")
+            conn.execute(schema)
+    except psycopg.OperationalError:
+        pytest.exit(
+            f"Cannot reach the test database. Start it with: {START_DB_HINT}",
+            returncode=1,
+        )
+
+
+@pytest.fixture(autouse=True)
+def clean_tables(_schema, test_db_url):
+    """Empty every table BEFORE each test so each one starts from a clean slate.
+
+    Before (not after) so a failing test leaves its data behind to inspect.
+    TRUNCATE rather than a rolled-back transaction because the API handlers open
+    their own connections and commit. RESTART IDENTITY makes ids start at 1.
+    """
+    with psycopg.connect(test_db_url, autocommit=True) as conn:
+        conn.execute("TRUNCATE jobs, shifts RESTART IDENTITY CASCADE")
+
+
+@pytest.fixture
+def client(test_db_url):
+    """A TestClient whose API connections go to the test DB, not DATABASE_URL."""
+
+    def get_test_db():
+        with psycopg.connect(test_db_url, row_factory=dict_row) as conn:
+            yield conn
+
+    app.dependency_overrides[get_db] = get_test_db
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def db(test_db_url):
+    """A direct connection to the test DB, for arranging and checking data."""
+    with psycopg.connect(test_db_url, autocommit=True, row_factory=dict_row) as conn:
+        yield conn
+
+
+JOB_COLUMNS = "id, name, is_hustle, job_type, pay_type, hourly_rate, gets_tips, color, notes"
+
+
+@pytest.fixture
+def insert_job(db):
+    """Factory: insert a job straight into the DB with SQL and return the stored row.
+
+    Arranging with SQL (not POST /jobs) means a bug in POST can't break the
+    tests of GET, PUT and DELETE.
+    """
+
+    def _insert(**overrides):
+        values = {
+            "name": "Dog walking",
+            "is_hustle": True,
+            "job_type": "other",
+            "pay_type": "hourly",
+            "hourly_rate": Decimal("15.00"),
+            "gets_tips": False,
+            "color": None,
+            "notes": "",
+        }
+        values.update(overrides)
+        return db.execute(
+            f"""
+            INSERT INTO jobs (name, is_hustle, job_type, pay_type, hourly_rate, gets_tips, color, notes)
+            VALUES (%(name)s, %(is_hustle)s, %(job_type)s, %(pay_type)s, %(hourly_rate)s,
+                    %(gets_tips)s, %(color)s, %(notes)s)
+            RETURNING {JOB_COLUMNS}
+            """,
+            values,
+        ).fetchone()
+
+    return _insert
