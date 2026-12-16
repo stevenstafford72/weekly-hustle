@@ -1,0 +1,233 @@
+"""Integration tests for the /jobs endpoints against a real Postgres.
+
+Each test exercises one endpoint and checks one behavior (Arrange / Act / Assert).
+Data is arranged with SQL (insert_job / db), never through another endpoint.
+"""
+
+from decimal import Decimal
+
+import pytest
+
+JOB_COLUMNS = "id, name, is_hustle, job_type, pay_type, hourly_rate, gets_tips, color, notes"
+
+
+@pytest.fixture
+def full_job():
+    """A job with EVERY field set to a non-default value.
+
+    If an endpoint silently drops a column, the default comes back instead and
+    the comparison against this payload fails.
+    """
+    return {
+        "name": "Night driving",
+        "is_hustle": False,
+        "job_type": "driving",
+        "pay_type": "per_gig",
+        "hourly_rate": "18.50",
+        "gets_tips": True,
+        "color": "#ff8800",
+        "notes": "Weekends only",
+    }
+
+
+def as_db_values(job):
+    """Convert an API payload to the values psycopg returns (rate as Decimal)."""
+    return {**job, "hourly_rate": Decimal(job["hourly_rate"])}
+
+
+def fetch_job(db, job_id):
+    return db.execute(f"SELECT {JOB_COLUMNS} FROM jobs WHERE id = %s", (job_id,)).fetchone()
+
+
+def count_rows(db, table):
+    return db.execute(f"SELECT count(*) AS n FROM {table}").fetchone()["n"]
+
+
+# --- POST /jobs ---------------------------------------------------------------
+
+
+def test_create_job_returns_201_with_the_created_job(client, full_job):
+    # Arrange: full_job is a payload with every field set
+
+    # Act
+    response = client.post("/jobs", json=full_job)
+
+    # Assert
+    assert response.status_code == 201
+    assert response.json() == {"id": 1, **full_job}
+
+
+def test_create_job_stores_it_in_the_database(client, db, full_job):
+    # Arrange: full_job is a payload with every field set
+
+    # Act
+    job_id = client.post("/jobs", json=full_job).json()["id"]
+
+    # Assert
+    assert fetch_job(db, job_id) == {"id": job_id, **as_db_values(full_job)}
+
+
+def test_create_job_with_unknown_pay_type_returns_422(client, full_job):
+    # Arrange
+    full_job["pay_type"] = "weekly"
+
+    # Act
+    response = client.post("/jobs", json=full_job)
+
+    # Assert
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "pay_type"]
+
+
+def test_create_job_with_unknown_pay_type_stores_nothing(client, db, full_job):
+    # Arrange
+    full_job["pay_type"] = "weekly"
+
+    # Act
+    client.post("/jobs", json=full_job)
+
+    # Assert
+    assert count_rows(db, "jobs") == 0
+
+
+# --- GET /jobs ----------------------------------------------------------------
+
+
+def test_list_jobs_returns_empty_list_when_there_are_no_jobs(client):
+    # Arrange: clean_tables emptied the DB, so this also proves the wipe works
+
+    # Act
+    response = client.get("/jobs")
+
+    # Assert
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_jobs_returns_all_jobs_in_id_order(client, insert_job):
+    # Arrange
+    first = insert_job(name="First")
+    second = insert_job(name="Second")
+    third = insert_job(name="Third")
+
+    # Act
+    response = client.get("/jobs")
+
+    # Assert
+    assert [job["id"] for job in response.json()] == [first["id"], second["id"], third["id"]]
+    assert [job["name"] for job in response.json()] == ["First", "Second", "Third"]
+
+
+def test_list_jobs_returns_every_stored_field(client, insert_job, full_job):
+    # Arrange
+    stored = insert_job(**as_db_values(full_job))
+
+    # Act
+    response = client.get("/jobs")
+
+    # Assert
+    assert response.json() == [{"id": stored["id"], **full_job}]
+
+
+# --- PUT /jobs/{id} -----------------------------------------------------------
+
+
+def test_update_job_returns_the_updated_job(client, insert_job, full_job):
+    # Arrange: the stored job has defaults everywhere; full_job changes every field
+    job = insert_job()
+
+    # Act
+    response = client.put(f"/jobs/{job['id']}", json=full_job)
+
+    # Assert
+    assert response.status_code == 200
+    assert response.json() == {"id": job["id"], **full_job}
+
+
+def test_update_job_stores_the_changes(client, db, insert_job, full_job):
+    # Arrange
+    job = insert_job()
+
+    # Act
+    client.put(f"/jobs/{job['id']}", json=full_job)
+
+    # Assert
+    assert fetch_job(db, job["id"]) == {"id": job["id"], **as_db_values(full_job)}
+
+
+def test_update_job_leaves_other_jobs_unchanged(client, db, insert_job, full_job):
+    # Arrange
+    target = insert_job(name="Target")
+    bystander = insert_job(name="Bystander")
+
+    # Act
+    client.put(f"/jobs/{target['id']}", json=full_job)
+
+    # Assert
+    assert fetch_job(db, bystander["id"]) == bystander
+
+
+def test_update_nonexistent_job_returns_404(client):
+    # Arrange
+    missing_id = 999
+    payload = {"name": "Ghost", "pay_type": "hourly"}
+
+    # Act
+    response = client.put(f"/jobs/{missing_id}", json=payload)
+
+    # Assert
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Job not found"}
+
+
+# --- DELETE /jobs/{id} --------------------------------------------------------
+
+
+def test_delete_job_returns_the_deleted_id(client, insert_job):
+    # Arrange
+    job = insert_job()
+
+    # Act
+    response = client.delete(f"/jobs/{job['id']}")
+
+    # Assert
+    assert response.status_code == 200
+    assert response.json() == {"deleted": job["id"]}
+
+
+def test_delete_job_removes_it_from_the_database(client, db, insert_job):
+    # Arrange
+    job = insert_job()
+
+    # Act
+    client.delete(f"/jobs/{job['id']}")
+
+    # Assert
+    assert fetch_job(db, job["id"]) is None
+
+
+def test_delete_nonexistent_job_returns_404(client):
+    # Arrange
+    missing_id = 999
+
+    # Act
+    response = client.delete(f"/jobs/{missing_id}")
+
+    # Assert
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Job not found"}
+
+
+def test_delete_job_also_deletes_its_shifts(client, db, insert_job):
+    # Arrange: the frontend relies on ON DELETE CASCADE from schema.sql
+    job = insert_job()
+    db.execute(
+        "INSERT INTO shifts (job_id, shift_date, planned_minutes) VALUES (%s, %s, %s)",
+        (job["id"], "2026-12-14", 60),
+    )
+
+    # Act
+    client.delete(f"/jobs/{job['id']}")
+
+    # Assert
+    assert count_rows(db, "shifts") == 0

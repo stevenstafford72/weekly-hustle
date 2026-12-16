@@ -1,0 +1,25 @@
+# Throwaway Postgres for the integration tests. Never used by the app itself.
+#   Start: docker compose -f docker-compose.test.yml up -d --wait
+#   Stop:  docker compose -f docker-compose.test.yml down
+name: weekly-hustle-test
+
+services:
+  test-db:
+    # Supabase runs Postgres 17, so SQL behaves the same here as in production.
+    image: postgres:17-alpine
+    environment:
+      # Local-only throwaway credentials, not secrets.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: weekly_hustle_test
+    ports:
+      # 5433 avoids clashing with a local Postgres on 5432.
+      # 127.0.0.1 makes it reachable from this machine only.
+      - "127.0.0.1:5433:5432"
+    # Data lives in RAM: fast, and gone on `down`.
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d weekly_hustle_test"]
+      interval: 1s
+      retries: 30

@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 import pytest
+from dotenv import load_dotenv
 
 # --- Safety: tests must never see the real database URL -----------------------
 # main.py calls load_dotenv(), which only fills in variables that are NOT already
@@ -17,6 +18,11 @@ import pytest
 # resolve, so even an accidental connection attempt fails instead of reaching
 # Supabase. Integration tests (Phase 2) use TEST_DATABASE_URL instead.
 os.environ["DATABASE_URL"] = "postgresql://tests-must-not-connect@db.invalid:5432/none"
+
+# Load .env AFTER the line above so TEST_DATABASE_URL becomes available. load_dotenv
+# never overwrites a variable that is already set, so the real DATABASE_URL in .env
+# is ignored and the dev database stays unreachable from tests.
+load_dotenv()
 
 TESTS_DIR = Path(__file__).parent
 SCHEMA_SQL = TESTS_DIR.parent / "schema.sql"
