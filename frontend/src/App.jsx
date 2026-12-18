@@ -28,13 +28,6 @@ function getWeekRange(date = new Date()) {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function ordinal(n) {
-  // 11th, 12th, 13th are special cases
-  if (n % 100 >= 11 && n % 100 <= 13) return `${n}th`;
-  const suffix = { 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th";
-  return `${n}${suffix}`;
-}
-
 // Turns "2026-10-19", "2026-10-25" into "Oct 19 – 25, 2026"
 function formatWeekRange(start, end) {
   const [startYear, startMonth, startDay] = start.split("-").map(Number);

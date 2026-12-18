@@ -1,8 +1,6 @@
 
 import "./WeekBoard.css";
 import HustleActions from "./HustleActions";
-import { useState } from "react";
-import { Circle, CircleAlertIcon, CircleCheckBigIcon, CircleCheckIcon } from "lucide-react";
 
 
 
@@ -41,13 +39,6 @@ function formatTime(t) {
   return m
     ? `${hour12}:${String(m).padStart(2, "0")}${suffix}`
     : `${hour12}:${String("00")}${suffix}`;
-}
-
-function formatMinutes(minutes) {
-  if (!minutes) return "";
-  const hours = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-  return `${hours}h ${mins}m`;
 }
 
 // Helper Function to get today's date as a string in the format YYYY-MM-DD
