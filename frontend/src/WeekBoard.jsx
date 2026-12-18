@@ -123,7 +123,6 @@ export default function WeekBoard({
                 {weekOf.date.getDate()}
               </div>
               </div>
-              <div className="day-separator"></div>
             </div>
 
             <div className="cards">

@@ -4,19 +4,29 @@
      board scrolls sideways inside its own box instead of crushing the cards. */
   grid-template-columns: repeat(7, minmax(130px, 1fr));
   gap: clamp(6px, 0.8vw, 12px);
-  align-items: start;
+  /* every day box is as tall as the tallest one */
+  align-items: stretch;
   overflow-x: auto;
 }
 
+/* Each day is a container: same size as its neighbours, half the screen tall
+   by default (room for upcoming features), grows with its shifts */
 .column {
   min-width: 0;
+  min-height: 50svh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
 }
 
-/* Day headers: name on the left, date number on the right, rule underneath */
+/* Day headers: name on the left, date number on the right */
 .day-header {
   display: flex;
   flex-direction: column;
-  background: var(--bg);
   margin: 0 0 10px;
   color: var(--text);
 }
@@ -25,25 +35,25 @@
   display: flex;
   flex-direction: row;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   padding: 0 2px 10px;
 }
 
-.day-separator {
-  border-top: 1px solid var(--border);
+.column.today {
+  /* 2px border replaces 1px: pull padding in by 1px so content doesn't shift */
+  border: 2px solid var(--accent);
+  padding: 9px;
 }
 
 .column.today .day-header {
-  background: var(--bg);
   color: var(--accent);
 }
 
+/* Today's date sits in a filled accent circle with a white number */
 .column.today .day-date {
-  color: var(--accent);
-}
-
-.column.today .day-separator {
-  border-top: 2px solid var(--accent);
+  background: var(--accent-fill);
+  color: #fff;
+  font-weight: 600;
 }
 
 
@@ -54,6 +64,14 @@
 }
 
 .day-date {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
   font-size: clamp(13px, 1vw, 15px);
   color: var(--text-muted);
 }
@@ -66,7 +84,7 @@
 }
 
 .card {
-  background: var(--surface);
+  background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: clamp(8px, 0.9vw, 12px);
@@ -186,10 +204,14 @@
     margin: 0;
   }
 
-  .day-separator {
-    border-top: 2px solid var(--text);
-    margin: 0 auto;
-    width: 90%;
+  /* phones keep the plain list layout for now */
+  .column,
+  .column.today {
+    min-height: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 0;
   }
 
   .display-flex {
