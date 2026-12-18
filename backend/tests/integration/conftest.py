@@ -5,12 +5,15 @@ the database, even by accident.
 """
 
 import os
+import uuid
+from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg import sql
 from psycopg.rows import dict_row
 
 from db_guard import UnsafeTestDatabaseUrl, ensure_safe_test_db_url
@@ -126,3 +129,29 @@ def insert_job(db):
         ).fetchone()
 
     return _insert
+
+
+@dataclass
+class Scratch:
+    """A throwaway schema in the test DB: its connection and its name."""
+
+    conn: psycopg.Connection
+    name: str
+
+
+@pytest.fixture
+def scratch_schema(test_db_url):
+    """An empty schema of its own, with search_path pointing at it.
+
+    Lets a test build tables from schema.sql or an old migration state without
+    touching the `public` tables the other tests use. Dropped afterwards.
+    """
+    name = f"scratch_{uuid.uuid4().hex[:8]}"
+    with psycopg.connect(test_db_url, autocommit=True, row_factory=dict_row) as conn:
+        conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(name)))
+        conn.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(name)))
+        try:
+            yield Scratch(conn, name)
+        finally:
+            conn.execute("SET search_path TO public")
+            conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(name)))

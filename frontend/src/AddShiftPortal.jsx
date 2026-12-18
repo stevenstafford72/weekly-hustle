@@ -197,11 +197,9 @@ function MiniCalendar({ value, onSelect, multipleDays, selectedDates, onToggleDa
 /* ---------- main component ---------- */
 
 export default function AddShiftPortal({ jobs = [], onCreateShift, onClose }) {
-  const usingSampleJobs = jobs.length === 0;
-
   const hustleJobs = useMemo(
     () => (jobs),
-    [jobs, usingSampleJobs]
+    [jobs]
   );
 
   // Computed when the modal opens, so it's never stuck on yesterday.

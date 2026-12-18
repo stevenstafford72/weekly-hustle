@@ -1,40 +1,103 @@
 .app {
   display: flex;
   flex-direction: column;
-  padding: 16px;
+  padding: 16px clamp(16px, 3vw, 40px);
   font-family: sans-serif;
 }
 
 .app-header {
+  position: relative;
   display: flex;
   flex-direction: row;
   justify-content: space-between;
   align-items: center;
-  margin: 25px 0;
+  padding: 20px 0;
+  margin: 0 0 25px;
+}
+
+/* Thin divider that spans the whole window, not just the centered column */
+.app-header::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  border-bottom: 1px solid var(--border);
+  pointer-events: none;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 40px;
 }
 
 .title-group {
-    display: flex;
+  display: flex;
 }
-
 
 .week-range-mobile {
   display: none;
 }
 
 .app-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   white-space: nowrap;
+  color: var(--text);
+}
+
+.app-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.app-tab {
+  height: 40px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.app-tab-active {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.app-tab:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 
 .week-navigation {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .week-range-desktop {
   margin: 0;
-  font-weight: 300;
+  min-width: 140px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
 }
 
 .week-navigation-button {
@@ -44,17 +107,17 @@
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  border: 1px solid #2a2a2f;
+  border: 1px solid var(--border);
   border-radius: 50%;
-  background: #1a1a1f;
-  color: #ffffff;
+  background: var(--surface-2);
+  color: var(--text);
   cursor: pointer;
   transition: background 0.3s;
 }
 
 .week-navigation-button:hover {
-  background: white;
-  color: black;
+  background: var(--text);
+  color: var(--bg);
 }
 
 /* Phones */
@@ -70,8 +133,8 @@
     margin: 0px;
   }
 
- 
-  .app-title {
+  .app-title,
+  .app-tabs {
     display: none;
   }
 

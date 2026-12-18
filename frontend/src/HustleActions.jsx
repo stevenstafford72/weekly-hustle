@@ -2,7 +2,6 @@ import { useState } from "react";
 import HustleFab from "./HustleFab";
 import AddShiftPortal from "./AddShiftPortal";
 import ManageHustlesPortal from "./ManageHustlesPortal";
-import { requestFormReset } from "react-dom";
 
 /*
   Drop <HustleActions /> where your old "+ Hustle" button was.
@@ -16,7 +15,6 @@ import { requestFormReset } from "react-dom";
 
 
 export default function HustleActions({ jobs: realJobs = [], onCreateShift, onDeleteJob, onCreateJob, onUpdateJob}) {
-  const [jobs, setJobs] = useState(realJobs); // TODO: load from GET /jobs
   const [panel, setPanel] = useState(null); // "shift" | "hustles" | null
   
 

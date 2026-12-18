@@ -16,7 +16,7 @@ Backend (from `backend/`):
 - Requires `DATABASE_URL` in a `.env` file (loaded via `python-dotenv`).
 
 Frontend (from `frontend/`):
-- `npm install`, `npm run dev` (Vite on http://localhost:5173), `npm run build`, `npm run lint`
+- `npm install`, `npm run dev` (Vite on http://localhost:5173), `npm run build`, `npm run lint`, `npm test` (Vitest unit tests, e.g. `src/theme.test.js`)
 - Requires `VITE_API_URL` pointing at the backend.
 
 Tests (from `backend/`, pytest config in `pytest.ini`):
@@ -33,10 +33,16 @@ Tests (from `backend/`, pytest config in `pytest.ini`):
 ## Architecture
 
 - `backend/main.py` is the entire API: Pydantic models (`JobCreate`/`Job`, `ShiftCreate`/`Shift`) plus endpoints for `/jobs` (CRUD), `/shifts`, `/weekly-shifts?start=&end=` (shifts in a date range for the board), and `/db-check`. Each handler receives its connection through the `DbConn` dependency (`Depends(get_db)`, `dict_row` rows, commit before the response is sent); tests swap it with `app.dependency_overrides[get_db]`. `DATABASE_URL` is read per request, not at import.
-- `backend/schema.sql` is the hand-maintained DB schema (no migrations tool); changes must also be applied manually in Supabase. Pydantic field constraints mirror the SQL `CHECK` constraints (`pay_type`, `status`, non-negative amounts) — keep them in sync. Shifts reference jobs with `ON DELETE CASCADE`, so deleting a job deletes its shifts; the frontend refetches shifts after a job delete.
+- `backend/schema.sql` is the hand-maintained DB schema (no migrations tool); changes must also be applied manually in Supabase, as numbered files in `backend/migrations/` (see Schema changes below). Pydantic field constraints mirror the SQL `CHECK` constraints (`pay_type`, `status`, non-negative amounts) — keep them in sync. Shifts reference jobs with `ON DELETE CASCADE`, so deleting a job deletes its shifts; the frontend refetches shifts after a job delete.
 - CORS origins are hardcoded in `main.py` (localhost:5173 and the Vercel domain); add new frontend origins there.
 - `frontend/src/api.js` holds all fetch calls to the backend. `App.jsx` composes `WeekBoard` (weekly grid), `HustleFab`/`HustleActions` (action menu), and portal modals (`AddShiftPortal`, `ManageHustlesPortal`), each with a sibling CSS file.
+- Theming: all colors are CSS variables in `frontend/src/index.css` (`:root[data-theme="dark"|"light"]`); components must use them, never hardcode colors. `index.html` sets `data-theme` before first paint, `theme.js` holds the logic (saved choice > OS setting, View Transitions reveal with an ink-blob mask; `REVEAL_STYLE` switches back to a circle), and `ThemeToggle.jsx` is the header button. Job colors are stored in the DB and are the one exception.
 - Root-level `server.js`/`package.json` are a leftover Express CORS snippet and not part of the running app.
+
+## Schema changes
+
+- Every change is a `backend/migrations/NNN_description.sql` file plus the matching `schema.sql` update and a row in the log in `backend/migrations/README.md` (tests enforce all three). Read that README for the convention and the dev-then-prod workflow.
+- Drift check (from `backend/`, needs the Docker test DB running): `python schema_check.py --target-env DATABASE_URL` compares dev with `schema.sql`; for prod, `python schema_check.py --print-sql`, run the query in the prod Supabase SQL editor, save the JSON to `backend/snapshots/prod.json` (git-ignored), then `python schema_check.py --snapshot-file snapshots/prod.json`. Read-only; exit code 1 means drift.
 
 ## Conventions
 

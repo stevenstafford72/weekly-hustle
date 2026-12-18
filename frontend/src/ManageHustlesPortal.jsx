@@ -17,11 +17,6 @@ export default function ManageHustlesPortal({
   return (JOB_COLORS.find((c) => !used.has(c.value)) ?? JOB_COLORS[0]).value;
 }
   
-const [hustleJobs, setHustleJobs] = useState([]);
-
-useEffect(() => {
-}, []);
-
 
   // null = list view, "new" = adding, a job id = editing that job
   const [editing, setEditing] = useState(null);
@@ -443,7 +438,7 @@ function JobForm({ initial, isNew, busy, error, onSave, onDelete, onCancel }) {
     </form>
   );
 }
-export const JOB_TYPES = [
+const JOB_TYPES = [
   { value: "delivery", label: "Delivery" },
   { value: "rideshare", label: "Rideshare" },
   { value: "security", label: "Security" },
@@ -454,13 +449,13 @@ export const JOB_TYPES = [
   { value: "other", label: "Other" },
 ];
 
-export const PAY_TYPES = [
+const PAY_TYPES = [
   { value: "hourly", label: "Hourly", suffix: "/hr", rateLabel: "Hourly rate", placeholder: "18.00" },
   { value: "per_gig", label: "Per gig", suffix: "/gig", rateLabel: "Average pay per gig", placeholder: "8.00" },
   { value: "salary", label: "Salary", suffix: "/yr", rateLabel: "Yearly salary", placeholder: "55000" },
 ];
 
-export const JOB_COLORS = [
+const JOB_COLORS = [
   { value: "#4f7cf7", name: "Blue" },
   { value: "#22b07d", name: "Green" },
   { value: "#f2a93b", name: "Amber" },
@@ -472,7 +467,7 @@ export const JOB_COLORS = [
 ];
 
 // Shape every job follows (matches what the form sends to the API)
-export const EMPTY_JOB = {
+const EMPTY_JOB = {
   name: "",
   is_hustle: true, // false = main job (context for reports, hidden from Add shift)
   job_type: "delivery",

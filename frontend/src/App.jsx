@@ -2,6 +2,7 @@ import WeekBoard from "./WeekBoard";
 import { useState, useEffect } from "react";
 import { getJobs, getShifts, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import ThemeToggle from "./ThemeToggle";
 
 import "./App.css";
 
@@ -16,28 +17,18 @@ function toDateString(d) {
 }
 
 function getWeekRange(date = new Date()) {
-  const monday = new Date(date);
-  if (monday.getDay() === 0) {
-    monday.setDate(monday.getDate() - 6);
-  } else {
-    monday.setDate(monday.getDate() - (monday.getDay() - 1));
-  }
-  const sunday = new Date(monday);
-  sunday.setDate(sunday.getDate() + 6);
-  return { start: toDateString(monday), end: toDateString(sunday)};
+  // Weeks run Sunday to Saturday
+  const sunday = new Date(date);
+  sunday.setDate(sunday.getDate() - sunday.getDay());
+  const saturday = new Date(sunday);
+  saturday.setDate(saturday.getDate() + 6);
+  return { start: toDateString(sunday), end: toDateString(saturday) };
 }
 
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function ordinal(n) {
-  // 11th, 12th, 13th are special cases
-  if (n % 100 >= 11 && n % 100 <= 13) return `${n}th`;
-  const suffix = { 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th";
-  return `${n}${suffix}`;
-}
-
-// Turns "2026-10-19", "2026-10-25" into "Oct 19th - 25th 2026"
+// Turns "2026-10-19", "2026-10-25" into "Oct 19 – 25, 2026"
 function formatWeekRange(start, end) {
   const [startYear, startMonth, startDay] = start.split("-").map(Number);
   const [endYear, endMonth, endDay] = end.split("-").map(Number);
@@ -49,9 +40,9 @@ function formatWeekRange(start, end) {
     : `${MONTHS[endMonth - 1]} ${endDay}`;
 
   if (startYear !== endYear) {
-    return `${startText} ${startYear} - ${endText}, ${endYear}`;
+    return `${startText} ${startYear} – ${endText}, ${endYear}`;
   }
-  return `${startText} - ${endText}, ${endYear}`;
+  return `${startText} – ${endText}, ${endYear}`;
 }
 
 function App() {
@@ -111,14 +102,25 @@ function App() {
     return (
     <div className="app">
       <header className="app-header">
-        <div className="title-group">
-        <h1 className="app-title">Weekly Hustle</h1>
-        <h2 className="week-range-mobile">{formatWeekRange(start, end)}</h2>
+        <div className="header-left">
+          <div className="title-group">
+            <h1 className="app-title">Weekly Hustle</h1>
+            <h2 className="week-range-mobile">{formatWeekRange(start, end)}</h2>
+          </div>
+          <nav className="app-tabs" aria-label="Main">
+            <button className="app-tab app-tab-active" aria-current="page">Week</button>
+            {/* Placeholders until the other pages are decided */}
+            <button className="app-tab" disabled>Tab 2</button>
+            <button className="app-tab" disabled>Tab 3</button>
+          </nav>
         </div>
-        <div className="week-navigation">
-          <button className="week-navigation-button" onClick={weekStart}><ArrowLeft /></button>
-          <h2 className="week-range-desktop">{formatWeekRange(start, end)}</h2>
-          <button className="week-navigation-button" onClick={weekEnd}><ArrowRight /></button>
+        <div className="header-right">
+          <div className="week-navigation">
+            <button className="week-navigation-button" onClick={weekStart}><ArrowLeft /></button>
+            <h2 className="week-range-desktop">{formatWeekRange(start, end)}</h2>
+            <button className="week-navigation-button" onClick={weekEnd}><ArrowRight /></button>
+          </div>
+          <ThemeToggle />
         </div>
       </header>
 

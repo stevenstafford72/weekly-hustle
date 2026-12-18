@@ -8,23 +8,10 @@
   justify-content: center;
   align-items: center;
   padding: 16px;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--overlay);
 }
 
 .shift-modal {
-  --bg: #141414;
-  --surface: #1e1e1e;
-  --border: #2e2e2e;
-  --border-hover: #454545;
-  --text: #f2f2f2;
-  --muted: #9a9a9a;
-  --faint: #5c5c5c;
-  --accent: #4f7cf7;
-  --accent-hover: #3d68e0;
-  --accent-soft: rgba(79, 124, 247, 0.16);
-  --danger: #ff8a80;
-  --danger-soft: rgba(198, 40, 40, 0.15);
-
   width: 360px;
   max-width: 100%;
   max-height: 92vh;
@@ -34,11 +21,10 @@
 
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: var(--bg);
+  background: var(--surface);
   color: var(--text);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 20px 50px var(--shadow-color);
 
-  color-scheme: dark; /* dark native dropdowns + scrollbars */
   font-size: 14px;
 }
 
@@ -63,14 +49,14 @@
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 20px;
   line-height: 1;
   cursor: pointer;
 }
 
 .shift-close-btn:hover {
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--text);
 }
 
@@ -95,7 +81,7 @@
   gap: 6px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .shift-sample-tag {
@@ -117,7 +103,7 @@
 
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--text);
 
   font: inherit;
@@ -166,7 +152,7 @@ select.shift-input {
 }
 
 .shift-caret {
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 11px;
   transition: transform 0.15s ease;
 }
@@ -180,7 +166,7 @@ select.shift-input {
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--surface);
+  background: var(--surface-2);
   animation: mini-cal-in 0.12s ease-out;
 }
 
@@ -210,7 +196,7 @@ select.shift-input {
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
@@ -229,7 +215,7 @@ select.shift-input {
 
 .mini-cal-dow {
   padding: 2px 0 4px;
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 10.5px;
   text-align: center;
 }
@@ -251,7 +237,7 @@ select.shift-input {
 }
 
 .mini-cal-day.is-past {
-  color: var(--faint);
+  color: var(--text-faint);
 }
 
 /* small dot marks today */
@@ -268,7 +254,7 @@ select.shift-input {
 }
 
 .mini-cal-day.is-selected {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 
@@ -309,8 +295,8 @@ select.shift-input {
 }
 
 .shift-length-pill.is-empty {
-  background: var(--surface);
-  color: var(--faint);
+  background: var(--surface-2);
+  color: var(--text-faint);
 }
 
 .shift-chips {
@@ -326,7 +312,7 @@ select.shift-input {
   border: 1px solid var(--border);
   border-radius: 999px;
   background: transparent;
-  color: var(--muted);
+  color: var(--text-muted);
   font: inherit;
   font-size: 12.5px;
   cursor: pointer;
@@ -377,18 +363,18 @@ select.shift-input {
 }
 
 .shift-cancel-btn:hover {
-  background: var(--surface);
+  background: var(--surface-2);
 }
 
 .shift-save-btn {
   flex: 1;
   border: 1px solid transparent;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 
 .shift-save-btn:hover {
-  background: var(--accent-hover);
+  background: var(--accent-fill-hover);
 }
 
 .shift-save-btn:disabled,

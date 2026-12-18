@@ -1,38 +1,23 @@
 
 import "./WeekBoard.css";
 import HustleActions from "./HustleActions";
-import { useState } from "react";
-import { Circle, CircleAlertIcon, CircleCheckBigIcon, CircleCheckIcon } from "lucide-react";
 
 
 
 // Dot color for jobs that have no color set (matches the Gray swatch)
 const DEFAULT_JOB_COLOR = "#8a8f98";
 
-const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 
-// Helper Function to find the Monday of the week for todays date unless another date is provided as an argument
-function getMonday(date) {
-  // Create a new Date object based on the provided date or today if nothing is provided
+// Helper Function to find the Sunday that starts the week containing the given date
+function getSunday(date) {
   const d = new Date(date);
-  // Calculate the number of days since the last Monday
-  const daysSinceMonday = (d.getDay() + 6) % 7;
-
-  // Subtract the number of days since Monday to get the date of the most recent Monday
-  d.setDate(d.getDate() - daysSinceMonday);
+  // getDay() is 0 on Sunday, so it is the number of days since Sunday
+  d.setDate(d.getDate() - d.getDay());
   // Reset the time to the start of the day
   d.setHours(0, 0, 0, 0);
-
-  // Return the calculated Monday date
   return d;
-}
-
-function toDateKey(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
 }
 
 // Helper Function to convert a Date object to a string in the format YYYY-MM-DD
@@ -40,16 +25,7 @@ function toDateString(d) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
-  // Construct the date string in the format YYYY-MM-DD
   return `${y}-${m}-${day}`;
-
-function formatWeekRange(monday) {
-  const m = String(monday.getMonth() + 1).padStart(2, "0");
-
-  return `${m} ${monday.getDate()} – ${monday.getDate() + 6}`;
-}
-
-
 }
 
 // Helper Function to format a time string (HH:MM) into a 12-hour format with am/pm
@@ -63,13 +39,6 @@ function formatTime(t) {
   return m
     ? `${hour12}:${String(m).padStart(2, "0")}${suffix}`
     : `${hour12}:${String("00")}${suffix}`;
-}
-
-function formatMinutes(minutes) {
-  if (!minutes) return "";
-  const hours = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-  return `${hours}h ${mins}m`;
 }
 
 // Helper Function to get today's date as a string in the format YYYY-MM-DD
@@ -91,12 +60,12 @@ export default function WeekBoard({
   onDeleteJob,
   onUpdateJob
 }) {
-  const monday = getMonday(weekOf);
+  const sunday = getSunday(weekOf);
   const todayStr = getToday();
- 
+
   const days = DAY_NAMES.map((name, i) => {
-    const d = new Date(monday);
-    d.setDate(monday.getDate() + i);
+    const d = new Date(sunday);
+    d.setDate(sunday.getDate() + i);
 
     const dateStr = toDateString(d);
 
@@ -105,12 +74,6 @@ export default function WeekBoard({
       .sort((a, b) =>
         (a.start_time ?? "99").localeCompare(
           b.start_time ?? "99"
-        )
-      );
-      
-      ((a, b) =>
-        (a.end_time ?? "99").localeCompare(
-          b.end_time ?? "99"
         )
       );
 
@@ -157,10 +120,7 @@ export default function WeekBoard({
               <div className="day-name">{weekOf.dateStr === todayStr ? "Today": weekOf.name}</div>
 
               <div className="day-date">
-                {weekOf.date.toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                })}
+                {weekOf.date.getDate()}
               </div>
               </div>
               <div className="day-separator"></div>

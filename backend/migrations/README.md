@@ -1,0 +1,38 @@
+# Database migrations
+
+There is no migration tool. Schema changes are SQL files applied **by hand** in the Supabase SQL editor, so this folder and the log below are the record of what each database has. `schema.sql` always describes the end state.
+
+## Convention
+
+- File name: `NNN_short_description.sql` (`001_`, `002_`, ... in order, no gaps).
+- Never edit a migration after it has been applied anywhere. Write a new one.
+- Write it to be re-runnable where possible (`ADD COLUMN IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`).
+- Update `schema.sql` in the same commit, so a fresh database built from it equals an upgraded one. A test enforces this.
+- Add a row to the log below in the same commit (a test enforces this too).
+
+## Workflow for a schema change
+
+1. Write the migration, update `schema.sql`, add the log row with `pending` dates, run the tests.
+2. Apply it to **dev** (Supabase SQL editor, `weekly-hustle-dev`), then run the drift check against dev.
+3. Get approval, then apply it to **prod** and run the drift check against prod.
+4. Fill in the dates in the log.
+
+## Drift check
+
+`schema_check.py` (run from `backend/`) builds `schema.sql` into a scratch schema of the Docker test DB (start it first: `docker compose -f docker-compose.test.yml up -d --wait`) and compares tables, columns, constraints and indexes with a real database. Everything it does to the target is read-only. Exit code 0 = matches, 1 = drift.
+
+- **Dev** (the `DATABASE_URL` in your `.env`): `python schema_check.py --target-env DATABASE_URL`
+- **Prod** (its URL only lives on the backend host, so use the SQL editor):
+  1. `python schema_check.py --print-sql` and paste the output into the Supabase SQL editor for the **prod** project (read-only `SELECT`).
+  2. Copy the result's JSON into `backend/snapshots/prod.json` (this folder is git-ignored).
+  3. `python schema_check.py --snapshot-file snapshots/prod.json`
+
+Run it after every migration and before a release.
+
+## Log
+
+| # | File | What it does | Dev applied | Prod applied | Issue |
+|---|------|--------------|-------------|--------------|-------|
+| 001 | `001_add_job_details.sql` | Adds `color`, `job_type`, `gets_tips`, `notes` to `jobs` | before 2026-12-16 (date not recorded) | before 2026-12-16 (date not recorded) | #19 |
+| 002 | `002_shifts_job_fk_cascade.sql` | Recreates the `shifts.job_id` foreign key with `ON DELETE CASCADE` if it lacks it | 2026-12-16 (already matched; drift check clean, no change needed) | 2026-12-16 (drift check clean) | #40 |
+| 003 | `003_jobs_hourly_rate_constraints.sql` | `jobs.hourly_rate` becomes `NUMERIC(10,2)` and gets `CHECK (hourly_rate >= 0)` | 2026-12-16 (already matched; drift check clean, no change needed) | 2026-12-16 (drift check clean) | #47 |

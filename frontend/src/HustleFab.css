@@ -4,13 +4,6 @@
   `position: relative` and the options will still open above it.
 */
 .hustle-fab {
-  --accent: #4f7cf7;
-  --accent-hover: #3d68e0;
-  --surface: #1e1e1e;
-  --border: #2e2e2e;
-  --text: #f2f2f2;
-  --muted: #9a9a9a;
-
   position: fixed;
   right: 24px;
   bottom: calc(24px + env(safe-area-inset-bottom, 0px));
@@ -35,9 +28,9 @@
 
   border: 1px solid transparent;
   border-radius: 999px;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
-  box-shadow: 0 8px 24px rgba(79, 124, 247, 0.35);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--accent-fill) 35%, transparent);
 
   font: inherit;
   font-size: 15px;
@@ -47,7 +40,7 @@
 }
 
 .hustle-fab-main:hover {
-  background: var(--accent-hover);
+  background: var(--accent-fill-hover);
 }
 
 .hustle-fab-main:active {
@@ -90,9 +83,9 @@
 
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--text);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 22px var(--shadow-color);
 
   font: inherit;
   font-size: 14px;
@@ -125,14 +118,14 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: rgba(79, 124, 247, 0.16);
+  background: var(--accent-soft);
   color: var(--accent);
 }
 
 .hustle-fab-main:focus-visible,
 .hustle-fab-option:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(79, 124, 247, 0.45);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-fill) 45%, transparent);
 }
 
 @media (max-width: 420px) {
