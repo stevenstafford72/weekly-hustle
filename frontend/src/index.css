@@ -33,6 +33,41 @@
   color-scheme: dark; /* native selects and scrollbars follow the theme */
 }
 
+:root[data-theme="light"] {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #eef0f4;
+  --surface-hover: #f3f5f9;
+  --border: #e3e5ea;
+  --border-hover: #c9cdd6;
+
+  --text: #15161a;
+  --text-muted: #5f6675;
+  --text-faint: #9aa0ac;
+
+  --accent: #3d68e0;
+  --accent-fill: #3d68e0;
+  --accent-fill-hover: #2f56c4;
+  --accent-soft: rgba(61, 104, 224, 0.1);
+
+  --danger: #d93036;
+  --danger-fill: #d93036;
+  --danger-fill-hover: #bd272c;
+  --danger-soft: rgba(217, 48, 54, 0.08);
+  --danger-border: rgba(217, 48, 54, 0.3);
+
+  --overlay: rgba(15, 17, 22, 0.35);
+  --shadow-color: rgba(16, 24, 40, 0.12);
+
+  color-scheme: light;
+}
+
+/* pale job colors (amber, gray) would fade into white surfaces */
+:root[data-theme="light"] .dot,
+:root[data-theme="light"] .hm-dot {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+
 :root {
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --heading: system-ui, 'Segoe UI', Roboto, sans-serif;

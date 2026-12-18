@@ -2,6 +2,7 @@ import WeekBoard from "./WeekBoard";
 import { useState, useEffect } from "react";
 import { getJobs, getShifts, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import ThemeToggle from "./ThemeToggle";
 
 import "./App.css";
 
@@ -120,10 +121,13 @@ function App() {
             <button className="app-tab" disabled>Tab 3</button>
           </nav>
         </div>
-        <div className="week-navigation">
-          <button className="week-navigation-button" onClick={weekStart}><ArrowLeft /></button>
-          <h2 className="week-range-desktop">{formatWeekRange(start, end)}</h2>
-          <button className="week-navigation-button" onClick={weekEnd}><ArrowRight /></button>
+        <div className="header-right">
+          <div className="week-navigation">
+            <button className="week-navigation-button" onClick={weekStart}><ArrowLeft /></button>
+            <h2 className="week-range-desktop">{formatWeekRange(start, end)}</h2>
+            <button className="week-navigation-button" onClick={weekEnd}><ArrowRight /></button>
+          </div>
+          <ThemeToggle />
         </div>
       </header>
 

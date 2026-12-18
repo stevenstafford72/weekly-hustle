@@ -80,6 +80,12 @@
   cursor: not-allowed;
 }
 
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
 .week-navigation {
   display: flex;
   align-items: center;
