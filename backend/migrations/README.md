@@ -34,5 +34,5 @@ Run it after every migration and before a release.
 | # | File | What it does | Dev applied | Prod applied | Issue |
 |---|------|--------------|-------------|--------------|-------|
 | 001 | `001_add_job_details.sql` | Adds `color`, `job_type`, `gets_tips`, `notes` to `jobs` | before 2026-12-16 (date not recorded) | before 2026-12-16 (date not recorded) | #19 |
-| 002 | `002_shifts_job_fk_cascade.sql` | Recreates the `shifts.job_id` foreign key with `ON DELETE CASCADE` if it lacks it | 2026-12-16 (already matched; drift check clean, no change needed) | pending | #40 |
-| 003 | `003_jobs_hourly_rate_constraints.sql` | `jobs.hourly_rate` becomes `NUMERIC(10,2)` and gets `CHECK (hourly_rate >= 0)` | 2026-12-16 (already matched; drift check clean, no change needed) | pending | #47 |
+| 002 | `002_shifts_job_fk_cascade.sql` | Recreates the `shifts.job_id` foreign key with `ON DELETE CASCADE` if it lacks it | 2026-12-16 (already matched; drift check clean, no change needed) | 2026-12-16 (drift check clean) | #40 |
+| 003 | `003_jobs_hourly_rate_constraints.sql` | `jobs.hourly_rate` becomes `NUMERIC(10,2)` and gets `CHECK (hourly_rate >= 0)` | 2026-12-16 (already matched; drift check clean, no change needed) | 2026-12-16 (drift check clean) | #47 |
