@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import "./AddShiftPortal.css"; // shared modal look: .shift-modal, .shift-input, .shift-chip, buttons
 import "./ManageHustlesPortal.css";
-
-
+import { DEFAULT_HUSTLE_COLOR, HUSTLE_COLORS, nextFreeColor } from "./hustleColor";
 
 export default function ManageHustlesPortal({
   jobs = [],
@@ -11,13 +10,6 @@ export default function ManageHustlesPortal({
   onDeleteJob,
   onClose,
 }) {
-
- function nextFreeColor(jobs) {
-  const used = new Set(jobs.map((j) => j.color));
-  return (JOB_COLORS.find((c) => !used.has(c.value)) ?? JOB_COLORS[0]).value;
-}
-  
-
   // null = list view, "new" = adding, a job id = editing that job
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -172,7 +164,11 @@ function JobGroup({ title, jobs, onPick }) {
         {jobs.map((job) => (
           <li key={job.id}>
             <button type="button" className="hm-row" onClick={() => onPick(job.id)}>
-              <span className="hm-dot" style={{ "--dot": job.color || "#8a8a8a" }} aria-hidden="true" />
+              <span
+                className="hm-dot"
+                style={{ "--dot": job.is_hustle ? job.color || DEFAULT_HUSTLE_COLOR : "var(--text-faint)" }}
+                aria-hidden="true"
+              />
               <span className="hm-row-text">
                 <span className="hm-row-name">{job.name}</span>
               </span>
@@ -274,26 +270,6 @@ function JobForm({ initial, isNew, busy, error, onSave, onDelete, onCancel }) {
       </div>
 
       <div className="shift-field">
-        <span className="shift-label" id="hm-color-label">
-          Color
-        </span>
-        <div className="hm-swatches" role="radiogroup" aria-labelledby="hm-color-label">
-          {JOB_COLORS.map((c) => (
-            <button
-              key={c.value}
-              type="button"
-              role="radio"
-              aria-checked={form.color === c.value}
-              aria-label={c.name}
-              className={`hm-swatch${form.color === c.value ? " is-active" : ""}`}
-              style={{ "--swatch": c.value }}
-              onClick={() => set("color", c.value)}
-            />
-          ))}
-        </div>
-      </div>
-
-      <div className="shift-field">
         <span className="shift-label" id="hm-kind-label">
           Counts as
         </span>
@@ -308,10 +284,32 @@ function JobForm({ initial, isNew, busy, error, onSave, onDelete, onCancel }) {
         />
         {!form.is_hustle && (
           <p className="hm-hint">
-            Main jobs give your reports context. They don't show up in Add shift.
+            Main jobs get a quiet card on your week, so the side hustles stand out.
           </p>
         )}
       </div>
+
+      {form.is_hustle && (
+        <div className="shift-field">
+          <span className="shift-label" id="hm-color-label">
+            Color
+          </span>
+          <div className="hm-swatches" role="radiogroup" aria-labelledby="hm-color-label">
+            {HUSTLE_COLORS.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                role="radio"
+                aria-checked={form.color === c.value}
+                aria-label={c.name}
+                className={`hm-swatch${form.color === c.value ? " is-active" : ""}`}
+                style={{ "--swatch": c.value }}
+                onClick={() => set("color", c.value)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="shift-field">
         <label htmlFor="hm-type" className="shift-label">
@@ -455,26 +453,16 @@ const PAY_TYPES = [
   { value: "salary", label: "Salary", suffix: "/yr", rateLabel: "Yearly salary", placeholder: "55000" },
 ];
 
-const JOB_COLORS = [
-  { value: "#4f7cf7", name: "Blue" },
-  { value: "#22b07d", name: "Green" },
-  { value: "#f2a93b", name: "Amber" },
-  { value: "#e5484d", name: "Red" },
-  { value: "#a36bf5", name: "Purple" },
-  { value: "#2bb5c8", name: "Teal" },
-  { value: "#e76fb3", name: "Pink" },
-  { value: "#8a8f98", name: "Gray" },
-];
-
-// Shape every job follows (matches what the form sends to the API)
+// Shape every job follows (matches what the form sends to the API).
+// color is saved per job; only side hustles use it (main jobs get the quiet card).
 const EMPTY_JOB = {
   name: "",
-  is_hustle: true, // false = main job (context for reports, hidden from Add shift)
+  is_hustle: true, // false = main job (quiet card on the week board)
   job_type: "delivery",
   pay_type: "hourly",
   hourly_rate: null,
   gets_tips: false,
-  color: JOB_COLORS[0].value,
+  color: null,
   notes: "",
 };
 

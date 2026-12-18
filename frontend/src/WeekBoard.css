@@ -4,19 +4,29 @@
      board scrolls sideways inside its own box instead of crushing the cards. */
   grid-template-columns: repeat(7, minmax(130px, 1fr));
   gap: clamp(6px, 0.8vw, 12px);
-  align-items: start;
+  /* every day box is as tall as the tallest one */
+  align-items: stretch;
   overflow-x: auto;
 }
 
+/* Each day is a container: same size as its neighbours, half the screen tall
+   by default (room for upcoming features), grows with its shifts */
 .column {
   min-width: 0;
+  min-height: 50svh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
 }
 
-/* Day headers: name on the left, date number on the right, rule underneath */
+/* Day headers: name on the left, date number on the right */
 .day-header {
   display: flex;
   flex-direction: column;
-  background: var(--bg);
   margin: 0 0 10px;
   color: var(--text);
 }
@@ -25,25 +35,25 @@
   display: flex;
   flex-direction: row;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   padding: 0 2px 10px;
 }
 
-.day-separator {
-  border-top: 1px solid var(--border);
+.column.today {
+  /* 2px border replaces 1px: pull padding in by 1px so content doesn't shift */
+  border: 2px solid var(--accent);
+  padding: 9px;
 }
 
 .column.today .day-header {
-  background: var(--bg);
   color: var(--accent);
 }
 
+/* Today's date sits in a filled accent circle with a white number */
 .column.today .day-date {
-  color: var(--accent);
-}
-
-.column.today .day-separator {
-  border-top: 2px solid var(--accent);
+  background: var(--accent-fill);
+  color: #fff;
+  font-weight: 600;
 }
 
 
@@ -54,6 +64,14 @@
 }
 
 .day-date {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
   font-size: clamp(13px, 1vw, 15px);
   color: var(--text-muted);
 }
@@ -65,26 +83,39 @@
   gap: 8px;
 }
 
+/* Two looks, picked by cardKind() in hustleColor.js:
+   card--main   = quiet card for a main job (you already know you work it)
+   card--hustle = filled with the user's one side-hustle color */
 .card {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--card-bg);
+  color: var(--card-fg);
+  border: 1px solid var(--card-border);
   border-radius: 14px;
-  padding: clamp(8px, 0.9vw, 12px);
-  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  padding: clamp(7px, 0.7vw, 10px) clamp(9px, 0.9vw, 12px);
+  font-family: var(--card-font);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
   position: relative;
+}
+
+.card--main {
+  --card-bg: var(--card-quiet-bg);
+  --card-fg: var(--card-quiet-text);
+  --card-muted: var(--card-quiet-muted);
+  --card-border: var(--card-quiet-border);
+}
+
+.card--hustle {
+  --card-bg: var(--hustle-fill);
+  --card-fg: var(--hustle-ink);
+  --card-muted: var(--hustle-ink-muted);
+  --card-border: transparent;
 }
 
 .card-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 4px;
-}
-
-.card-hours {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-muted);
+  margin-bottom: 1px;
 }
 
 .card-delete {
@@ -97,6 +128,8 @@
   border: none;
   background: var(--danger-fill);
   color: white;
+  /* ring in the column color so the button stays visible over a filled card */
+  box-shadow: 0 0 0 2px var(--surface);
   font-size: 12px;
   font-weight: bold;
   display: flex;
@@ -110,7 +143,8 @@
 }
 
 .card:hover {
-  border-color: var(--accent);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px var(--shadow-color);
 }
 
 .card:hover .card-delete {
@@ -118,40 +152,24 @@
   pointer-events: auto;
 }
 
-.dot {
-  flex-shrink: 0;
-  align-self: center;
-  width: 10px;
-  height: 10px;
-  margin-right: 8px;
-  border-radius: 50%;
-  background: var(--dot);
-}
-
 .card-job {
   position: relative;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: clamp(13px, 1.05vw, 16px);
-  font-family: 'Inter', sans-serif;
-  font-weight: 400;
-  color: var(--text);
-
+  font-weight: 800;
+  color: var(--card-fg);
 }
 
 .card-time {
   position: relative;
   display: flex;
-  margin-top: 2px;
+  margin-top: 0;
   font-size: clamp(11px, 0.85vw, 13px);
-  color: var(--accent);
-  font-family: 'Inter', sans-serif;
-  font-weight: 300;
+  font-weight: 700;
+  color: var(--card-muted);
 }
 
 .card-pay {
@@ -186,10 +204,14 @@
     margin: 0;
   }
 
-  .day-separator {
-    border-top: 2px solid var(--text);
-    margin: 0 auto;
-    width: 90%;
+  /* phones keep the plain list layout for now */
+  .column,
+  .column.today {
+    min-height: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 0;
   }
 
   .display-flex {
@@ -210,25 +232,19 @@
   }
 
   .cards {
-    gap: 0;
+    gap: 8px;
     padding: 0 10%;
   }
 
+  /* each row is a rounded pill that keeps its card color */
   .card {
     display: flex;
     flex-direction: row-reverse;
-    background: none;
-    border: none;
-    border-radius: 0;
-    border-bottom: 1px solid var(--border);
-    padding: 14px 0;
-    display: flex;
+    border-radius: 14px;
+    padding: 11px 14px;
     align-items: center;
   }
 
-  .card-hours{
-    display: none;
-  }
 
   .card-job {
     order: 1;
@@ -240,8 +256,6 @@
     order: 2;
     margin-top: 0;
     font-size: 0.9rem;
-    font-weight: 300;
-    color: var(--text-muted);
   }
 
   .column {

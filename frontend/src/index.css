@@ -30,6 +30,18 @@
   --overlay: rgba(0, 0, 0, 0.6);
   --shadow-color: rgba(0, 0, 0, 0.5);
 
+  /* Shift cards. Main job = quiet card; side hustle = filled with the one
+     color the user picks (--hustle-fill is set from hustleColor.js, this is
+     only the fallback). The brightest colors are saved for events. */
+  --card-quiet-bg: #1c1c22;
+  --card-quiet-border: #2a2a32;
+  --card-quiet-text: #f2f3f5;
+  --card-quiet-muted: #8b93a7;
+  --hustle-fill: #4b4fd9;
+  --hustle-ink: #ffffff;
+  /* 95% white keeps 4.5:1 on every palette color; 85% fails on teal/forest/rust */
+  --hustle-ink-muted: rgba(255, 255, 255, 0.95);
+
   color-scheme: dark; /* native selects and scrollbars follow the theme */
 }
 
@@ -66,17 +78,22 @@
   --overlay: rgba(15, 17, 22, 0.35);
   --shadow-color: rgba(16, 24, 40, 0.12);
 
+  --card-quiet-bg: #ffffff;
+  --card-quiet-border: #dfe2e8;
+  --card-quiet-text: #15161a;
+  --card-quiet-muted: #5f6675;
+
   color-scheme: light;
 }
 
-/* pale job colors (amber, gray) would fade into white surfaces */
-:root[data-theme="light"] .dot,
+/* the neutral dot (main jobs) would fade into white surfaces */
 :root[data-theme="light"] .hm-dot {
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
 }
 
 :root {
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --card-font: 'Plus Jakarta Sans', var(--sans);
   --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
 
   font: 18px/145% var(--sans);

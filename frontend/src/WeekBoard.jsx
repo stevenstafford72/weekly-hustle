@@ -1,11 +1,7 @@
 
 import "./WeekBoard.css";
 import HustleActions from "./HustleActions";
-
-
-
-// Dot color for jobs that have no color set (matches the Gray swatch)
-const DEFAULT_JOB_COLOR = "#8a8f98";
+import { cardKind, hustleCardVars } from "./hustleColor";
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -123,14 +119,14 @@ export default function WeekBoard({
                 {weekOf.date.getDate()}
               </div>
               </div>
-              <div className="day-separator"></div>
             </div>
 
             <div className="cards">
               {weekOf.shifts.map((s) => {
                 return (
                   <div
-                    className="card"
+                    className={`card card--${cardKind(s)}`}
+                    style={cardKind(s) === "hustle" ? hustleCardVars(s.job_color) : undefined}
                     key={s.id}
                   >
                     <button className="card-delete" onClick={() => onDeleteShift(s.id)}>
@@ -143,13 +139,9 @@ export default function WeekBoard({
                     ? `${formatTime(s.start_time)} - ${formatTime(s.end_time)}`
                     : "No time set"}
                 </div>
-                <div className="card-hours">{(s.planned_minutes /60)}h</div>
               </div>
              
-              <div className="card-job">
-                <span className="dot" style={{ "--dot": s.job_color || DEFAULT_JOB_COLOR }} aria-hidden="true" />
-                {s.job_name ?? "Unknown"}
-              </div>
+              <div className="card-job">{s.job_name ?? "Unknown"}</div>
               
                     {/* Displays the pay amount for the shift */}
                      {/* <div className="card-pay">

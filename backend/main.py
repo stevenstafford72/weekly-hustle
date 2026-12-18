@@ -160,6 +160,7 @@ def list_weekly_shifts(start: date, end: date, conn: DbConn):
         SELECT s.id,
                j.name AS job_name,
                j.color AS job_color,
+               j.is_hustle,
                s.shift_date,
                s.start_time,
                s.end_time,
