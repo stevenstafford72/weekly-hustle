@@ -37,7 +37,7 @@ function ordinal(n) {
   return `${n}${suffix}`;
 }
 
-// Turns "2026-10-19", "2026-10-25" into "Oct 19th - 25th 2026"
+// Turns "2026-10-19", "2026-10-25" into "Oct 19 – 25, 2026"
 function formatWeekRange(start, end) {
   const [startYear, startMonth, startDay] = start.split("-").map(Number);
   const [endYear, endMonth, endDay] = end.split("-").map(Number);
@@ -49,9 +49,9 @@ function formatWeekRange(start, end) {
     : `${MONTHS[endMonth - 1]} ${endDay}`;
 
   if (startYear !== endYear) {
-    return `${startText} ${startYear} - ${endText}, ${endYear}`;
+    return `${startText} ${startYear} – ${endText}, ${endYear}`;
   }
-  return `${startText} - ${endText}, ${endYear}`;
+  return `${startText} – ${endText}, ${endYear}`;
 }
 
 function App() {
@@ -111,9 +111,17 @@ function App() {
     return (
     <div className="app">
       <header className="app-header">
-        <div className="title-group">
-        <h1 className="app-title">Weekly Hustle</h1>
-        <h2 className="week-range-mobile">{formatWeekRange(start, end)}</h2>
+        <div className="header-left">
+          <div className="title-group">
+            <h1 className="app-title">Weekly Hustle</h1>
+            <h2 className="week-range-mobile">{formatWeekRange(start, end)}</h2>
+          </div>
+          <nav className="app-tabs" aria-label="Main">
+            <button className="app-tab app-tab-active" aria-current="page">Week</button>
+            {/* Placeholders until the other pages are decided */}
+            <button className="app-tab" disabled>Tab 2</button>
+            <button className="app-tab" disabled>Tab 3</button>
+          </nav>
         </div>
         <div className="week-navigation">
           <button className="week-navigation-button" onClick={weekStart}><ArrowLeft /></button>
