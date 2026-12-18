@@ -20,7 +20,7 @@
 
 .hm-group-title {
   margin: 0 0 6px;
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 12px;
   font-weight: 600;
 }
@@ -46,7 +46,7 @@
   padding: 10px 12px;
 
   border: none;
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--text);
   font: inherit;
   text-align: left;
@@ -54,7 +54,7 @@
 }
 
 .hm-row:hover {
-  background: #252525;
+  background: var(--surface-hover);
 }
 
 .hm-row:focus-visible {
@@ -87,12 +87,12 @@
 }
 
 .hm-row-meta {
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 12.5px;
 }
 
 .hm-row-chevron {
-  color: var(--faint);
+  color: var(--text-faint);
   font-size: 18px;
 }
 
@@ -121,8 +121,8 @@
 .hm-empty {
   padding: 18px 12px;
   border-radius: 10px;
-  background: var(--surface);
-  color: var(--muted);
+  background: var(--surface-2);
+  color: var(--text-muted);
   font-size: 13px;
   text-align: center;
 }
@@ -157,7 +157,7 @@
 }
 
 .hm-swatch.is-active {
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--swatch);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--swatch);
 }
 
 .hm-swatch:focus-visible {
@@ -173,7 +173,7 @@
   padding: 3px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: var(--surface);
+  background: var(--surface-2);
 }
 
 .hm-segment {
@@ -181,7 +181,7 @@
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: var(--muted);
+  color: var(--text-muted);
   font: inherit;
   font-size: 13px;
   font-weight: 550;
@@ -193,7 +193,7 @@
 }
 
 .hm-segment.is-active {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 
@@ -204,7 +204,7 @@
 
 .hm-hint {
   margin: 2px 0 0;
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -227,7 +227,7 @@
 
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--surface-2);
 }
 
 .hm-money:focus-within {
@@ -248,7 +248,7 @@
 }
 
 .hm-money-affix {
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 13px;
 }
 
@@ -270,7 +270,7 @@
 }
 
 .hm-optional {
-  color: var(--faint);
+  color: var(--text-faint);
   font-weight: 500;
 }
 
@@ -302,7 +302,7 @@
 
 .hm-confirm {
   padding: 12px;
-  border: 1px solid rgba(229, 72, 77, 0.35);
+  border: 1px solid var(--danger-border);
   border-radius: 10px;
   background: var(--danger-soft);
 }
@@ -318,7 +318,7 @@
   height: 38px;
   border: none;
   border-radius: 9px;
-  background: #e5484d;
+  background: var(--danger-fill);
   color: #fff;
   font: inherit;
   font-size: 14px;
@@ -327,7 +327,7 @@
 }
 
 .hm-delete-btn:hover {
-  background: #cf3a3f;
+  background: var(--danger-fill-hover);
 }
 
 .hm-text-danger:disabled,
@@ -339,5 +339,5 @@
 .hm-text-danger:focus-visible,
 .hm-delete-btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.35);
+  box-shadow: 0 0 0 3px var(--danger-border);
 }

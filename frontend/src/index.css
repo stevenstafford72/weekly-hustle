@@ -1,23 +1,44 @@
-:root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-   --accent: #4f7cf7;
-  --accent-bg: #4f7cf7;
-  --accent-border: #4f7cf7;
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+/*
+  Theme palette. Every component reads these variables, nothing hardcodes a
+  color. Dark is the fallback when data-theme is missing; index.html sets
+  data-theme before first paint.
+*/
+:root,
+:root[data-theme="dark"] {
+  --bg: #000000;            /* page */
+  --surface: #141418;       /* cards, modals */
+  --surface-2: #1c1c22;     /* inputs, active tab, raised pills */
+  --surface-hover: #25252d; /* hovered list rows */
+  --border: #2a2a32;
+  --border-hover: #454550;
 
+  --text: #f2f3f5;
+  --text-muted: #8b93a7;
+  --text-faint: #5c5f6a;
+
+  --accent: #7c9cff;            /* accent text, borders, focus */
+  --accent-fill: #4f7cf7;       /* filled buttons (white text on top) */
+  --accent-fill-hover: #3d68e0;
+  --accent-soft: rgba(124, 156, 255, 0.15);
+
+  --danger: #ff8a80;            /* danger text */
+  --danger-fill: #e5484d;       /* filled danger buttons (white text on top) */
+  --danger-fill-hover: #cf3a3f;
+  --danger-soft: rgba(229, 72, 77, 0.15);
+  --danger-border: rgba(229, 72, 77, 0.35);
+
+  --overlay: rgba(0, 0, 0, 0.6);
+  --shadow-color: rgba(0, 0, 0, 0.5);
+
+  color-scheme: dark; /* native selects and scrollbars follow the theme */
+}
+
+:root {
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
 
   font: 18px/145% var(--sans);
   letter-spacing: 0.18px;
-  color-scheme: light dark;
   color: var(--text);
   background: var(--bg);
   font-synthesis: none;
@@ -27,26 +48,6 @@
 
   @media (max-width: 1024px) {
     font-size: 16px;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: black;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
   }
 }
 
@@ -71,7 +72,7 @@ h1,
 h2 {
   font-family: var(--heading);
   font-weight: 500;
-  color: var(--text-h);
+  color: var(--text);
 }
 
 h1 {
@@ -94,19 +95,4 @@ h2 {
 }
 p {
   margin: 0;
-}
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
-
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
 }
