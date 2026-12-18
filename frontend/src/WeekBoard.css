@@ -12,19 +12,24 @@
 
 .board {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  column-gap: 0;
+  /* Sun-Sat: seven equal columns that fill the width. Below 130px each the
+     board scrolls sideways inside its own box instead of crushing the cards. */
+  grid-template-columns: repeat(7, minmax(130px, 1fr));
+  gap: clamp(6px, 0.8vw, 12px);
   align-items: start;
+  overflow-x: auto;
 }
 
-/* Connected day headers */
+.column {
+  min-width: 0;
+}
+
+/* Day headers: name on the left, date number on the right, rule underneath */
 .day-header {
   display: flex;
   flex-direction: column;
   background: var(--bg);
-  padding: 5px 5px;
   margin: 0 0 10px;
-  text-align: center;
   color: var(--text);
 }
 
@@ -32,24 +37,12 @@
   display: flex;
   flex-direction: row;
   justify-content: space-between;
-  padding: 10px;
-  
+  align-items: baseline;
+  padding: 0 2px 10px;
 }
 
 .day-separator {
-  text-align: center;
-  font-size: 12px;
-  margin-top: 2px;
   border-top: 1px solid var(--border);
-}
-
-.column:first-child .day-header {
-  border-radius: 10px 0 0 10px;
-  
-}
-
-.column:last-child .day-header {
-  border-radius: 0 10px 10px 0;
 }
 
 .column.today .day-header {
@@ -62,35 +55,33 @@
 }
 
 .column.today .day-separator {
-  border-color: var(--accent);
+  border-top: 2px solid var(--accent);
 }
 
 
 /* Day labels */
 .day-name {
-  font-size: 25px;
+  font-size: clamp(15px, 1.3vw, 20px);
   font-weight: 500;
 }
 
 .day-date {
-  font-size: 15px;
+  font-size: clamp(13px, 1vw, 15px);
   color: var(--text-muted);
-  margin-top: 3px;
 }
 
 /* Shift cards */
 .cards {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 0 5px;
+  gap: 8px;
 }
 
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 10px;
+  border-radius: 14px;
+  padding: clamp(8px, 0.9vw, 12px);
   transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
   position: relative;
 }
@@ -153,10 +144,14 @@
   position: relative;
   display: flex;
   flex-direction: row;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 18px;
+  font-size: clamp(13px, 1.05vw, 16px);
   font-family: 'Inter', sans-serif;
-  font-weight: 300;
+  font-weight: 400;
   color: var(--text);
 
 }
@@ -165,7 +160,7 @@
   position: relative;
   display: flex;
   margin-top: 2px;
-  font-size: 14px;
+  font-size: clamp(11px, 0.85vw, 13px);
   color: var(--accent);
   font-family: 'Inter', sans-serif;
   font-weight: 300;
@@ -393,6 +388,7 @@
 @media (max-width: 600px) {
   .board {
     grid-template-columns: repeat(1, minmax(200px, 1fr));
+    gap: 0;
     overflow-x: auto;
     margin: 0;
   }

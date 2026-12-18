@@ -16,15 +16,12 @@ function toDateString(d) {
 }
 
 function getWeekRange(date = new Date()) {
-  const monday = new Date(date);
-  if (monday.getDay() === 0) {
-    monday.setDate(monday.getDate() - 6);
-  } else {
-    monday.setDate(monday.getDate() - (monday.getDay() - 1));
-  }
-  const sunday = new Date(monday);
-  sunday.setDate(sunday.getDate() + 6);
-  return { start: toDateString(monday), end: toDateString(sunday)};
+  // Weeks run Sunday to Saturday
+  const sunday = new Date(date);
+  sunday.setDate(sunday.getDate() - sunday.getDay());
+  const saturday = new Date(sunday);
+  saturday.setDate(saturday.getDate() + 6);
+  return { start: toDateString(sunday), end: toDateString(saturday) };
 }
 
 
