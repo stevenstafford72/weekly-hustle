@@ -2,6 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import {
   REVEAL_MS,
   THEME_KEY,
+  blobMaskImage,
+  blobPath,
+  inkMaskSize,
+  revealKeyframes,
+  seededRandom,
   isTheme,
   nextTheme,
   readStoredTheme,
@@ -132,7 +137,7 @@ describe("switchTheme", () => {
     expect(animate).not.toHaveBeenCalled();
   });
 
-  it("commits inside a view transition and animates a circle from the origin", async () => {
+  it("falls back to a clip-path circle when masks are unsupported", async () => {
     const { doc, win, animate } = makeEnv();
     const commit = vi.fn();
     await switchTheme(commit, origin, { doc, win });
@@ -182,5 +187,119 @@ describe("switchTheme", () => {
     const third = vi.fn();
     await switchTheme(third, origin, { doc, win });
     expect(third).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("seededRandom", () => {
+  it("repeats for the same seed and differs between seeds", () => {
+    const a = seededRandom(5);
+    const b = seededRandom(5);
+    const c = seededRandom(6);
+    const first = [a(), a(), a()];
+    expect([b(), b(), b()]).toEqual(first);
+    expect([c(), c(), c()]).not.toEqual(first);
+    first.forEach((n) => {
+      expect(n).toBeGreaterThanOrEqual(0);
+      expect(n).toBeLessThan(1);
+    });
+  });
+});
+
+describe("blobPath", () => {
+  it("is deterministic per seed and differs across seeds", () => {
+    expect(blobPath(3)).toBe(blobPath(3));
+    expect(blobPath(3)).not.toBe(blobPath(17));
+  });
+
+  it("is a closed path whose points stay inside the 100x100 box", () => {
+    const d = blobPath(17);
+    expect(d.startsWith("M")).toBe(true);
+    expect(d.endsWith("Z")).toBe(true);
+    const nums = d.match(/-?\d+\.\d+/g).map(Number);
+    nums.forEach((n) => {
+      expect(n).toBeGreaterThan(-5);
+      expect(n).toBeLessThan(105);
+    });
+  });
+});
+
+describe("blobMaskImage", () => {
+  it("is a url() data URI holding an SVG path", () => {
+    const url = blobMaskImage(3);
+    expect(url.startsWith('url("data:image/svg+xml,')).toBe(true);
+    expect(decodeURIComponent(url)).toContain("<path d=");
+  });
+});
+
+describe("inkMaskSize", () => {
+  const cases = [
+    [0, 0, 800, 600],
+    [700, 40, 800, 600],
+    [400, 300, 1920, 1080],
+    [20, 1060, 1920, 1080],
+  ];
+
+  it("covers the farthest corner even at the blob's smallest radius", () => {
+    cases.forEach(([x, y, w, h]) => {
+      const radius = revealRadius(x, y, w, h);
+      // smallest blob radius is 78% of half the mask size
+      const smallest = 0.78 * (inkMaskSize(radius) / 2);
+      expect(smallest).toBeGreaterThanOrEqual(radius);
+    });
+  });
+});
+
+describe("revealKeyframes", () => {
+  const args = { x: 700, y: 40, radius: 900 };
+
+  it("uses a clip-path circle for the circle style", () => {
+    const k = revealKeyframes({ ...args, style: "circle" });
+    expect(k.clipPath).toEqual([
+      "circle(0px at 700px 40px)",
+      "circle(900px at 700px 40px)",
+    ]);
+  });
+
+  it("uses a clip-path circle when masks are unsupported", () => {
+    const k = revealKeyframes({ ...args, style: "ink", supportsMask: false });
+    expect(k.clipPath).toBeDefined();
+  });
+
+  it("grows three blob layers from the button for the ink style", () => {
+    const [start, end] = revealKeyframes({ ...args, style: "ink", supportsMask: true });
+    expect(start.maskSize).toBe("0px 0px, 0px 0px, 0px 0px");
+    expect(start.maskPosition).toBe("700px 40px, 700px 40px, 700px 40px");
+    expect(start.maskImage.split("), url(")).toHaveLength(3);
+
+    const full = Math.round(inkMaskSize(900));
+    expect(end.maskSize.split(", ")[0]).toBe(`${full}px ${full}px`);
+    // the biggest layer's center (position + size / 2) is still the button
+    const [px, py] = end.maskPosition.split(", ")[0].split(" ").map(parseFloat);
+    expect(Math.abs(px + full / 2 - 700)).toBeLessThanOrEqual(1);
+    expect(Math.abs(py + full / 2 - 40)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("switchTheme ink", () => {
+  it("animates a mask when the browser supports it", async () => {
+    const animate = vi.fn();
+    const doc = {
+      documentElement: { animate },
+      startViewTransition: vi.fn((cb) => {
+        cb();
+        return { ready: Promise.resolve(), finished: Promise.resolve() };
+      }),
+    };
+    const win = {
+      innerWidth: 800,
+      innerHeight: 600,
+      matchMedia: () => ({ matches: false }),
+      CSS: { supports: () => true },
+    };
+    await switchTheme(vi.fn(), { x: 700, y: 40 }, { doc, win, style: "ink" });
+    const [keyframes, options] = animate.mock.calls[0];
+    expect(Array.isArray(keyframes)).toBe(true);
+    expect(keyframes[1].maskSize).toMatch(/px \d+px, /);
+    expect(options.pseudoElement).toBe("::view-transition-new(root)");
   });
 });
