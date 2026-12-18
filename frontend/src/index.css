@@ -33,6 +33,13 @@
   color-scheme: dark; /* native selects and scrollbars follow the theme */
 }
 
+/* Ink reveal: only our clip-path circle animates, not the default cross-fade */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 :root[data-theme="light"] {
   --bg: #f5f6f8;
   --surface: #ffffff;

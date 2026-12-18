@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
-import { applyTheme, nextTheme, readStoredTheme, resolveInitialTheme } from "./theme";
+import { flushSync } from "react-dom";
+import {
+  applyTheme,
+  nextTheme,
+  readStoredTheme,
+  resolveInitialTheme,
+  switchTheme,
+} from "./theme";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
@@ -23,10 +30,20 @@ function ThemeToggle() {
     return () => query.removeEventListener("change", onSystemChange);
   }, []);
 
-  function toggle() {
+  function toggle(e) {
     const next = nextTheme(theme);
-    applyTheme(next);
-    setTheme(next);
+    // Reveal from the button's center (keyboard clicks have no pointer position)
+    const rect = e.currentTarget.getBoundingClientRect();
+    const origin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    switchTheme(
+      // flushSync so React updates the DOM before the browser snapshots "new"
+      () =>
+        flushSync(() => {
+          applyTheme(next);
+          setTheme(next);
+        }),
+      origin
+    );
   }
 
   const label = `Switch to ${nextTheme(theme)} mode`;
