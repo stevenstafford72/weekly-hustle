@@ -169,3 +169,16 @@
   width: 1px;
   background: var(--border);
 }
+
+/* Phone: earnings above time, each full width, with a horizontal divider */
+@media (max-width: 600px) {
+  .reports {
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .reports-divider {
+    width: auto;
+    height: 1px;
+  }
+}

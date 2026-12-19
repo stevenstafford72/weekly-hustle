@@ -140,3 +140,30 @@
     opacity: 0.55;
   }
 }
+
+/* Phone: the pie keeps its size and the key sits beside it, so the headline
+   wraps and the gap tightens to fit a 360px screen. */
+@media (max-width: 600px) {
+  .time-report,
+  .tr-skeleton {
+    gap: 20px;
+  }
+
+  .tr-col {
+    min-width: 0;
+  }
+
+  .tr-headline {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+
+  .tr-free {
+    font-size: 32px;
+  }
+
+  .tr-sk-bar,
+  .tr-sk-big {
+    max-width: 100%;
+  }
+}
