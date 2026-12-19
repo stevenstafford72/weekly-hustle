@@ -35,6 +35,8 @@ function App() {
   const [shifts, setShifts] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [weekRange, setWeekRange] = useState(getWeekRange());
+  // start date of the week whose shifts are in `shifts`; differs while loading
+  const [loadedStart, setLoadedStart] = useState(null);
 
   const { start, end } = weekRange;
   const hours = useMemo(() => weekHours(shifts), [shifts]);
@@ -60,7 +62,9 @@ function App() {
 
     useEffect(() => {
       getJobs().then(setJobs);
-      getShifts(start, end).then(setShifts);
+      getShifts(start, end)
+        .then(setShifts)
+        .finally(() => setLoadedStart(start));
     }, [start, end]);
 
   async function handleCreateShift(shift) {
@@ -134,7 +138,7 @@ function App() {
           isSample
         />
         <div className="reports-divider" />
-        <TimeReport hours={hours} />
+        <TimeReport hours={hours} loading={loadedStart !== start} />
       </div>
     </div>
   );
