@@ -4,6 +4,7 @@ import {
   HUSTLE_COLORS,
   cardKind,
   hustleCardVars,
+  nearestHustleColor,
   nextFreeColor,
 } from "./hustleColor";
 
@@ -25,16 +26,44 @@ describe("hustleCardVars", () => {
     expect(hustleCardVars("#2f64b8")["--hustle-fill"]).toBe("#2f64b8");
   });
 
-  it("switches to dark text on a pale color", () => {
+  it("snaps an old pale color to the palette and keeps white text", () => {
     const vars = hustleCardVars("#f2a93b"); // old amber swatch
-    expect(vars["--hustle-ink"]).toBe("#15161a");
-    expect(vars["--hustle-ink-muted"]).toContain("21, 22, 26");
+    expect(vars["--hustle-fill"]).toBe("#b4502a"); // Rust
+    expect(vars["--hustle-ink"]).toBe("#ffffff");
+    expect(vars["--hustle-ink-muted"]).toBe("rgba(255, 255, 255, 0.95)");
   });
 
   it("falls back to the default for a missing or invalid color", () => {
     expect(hustleCardVars(null)["--hustle-fill"]).toBe(DEFAULT_HUSTLE_COLOR);
     expect(hustleCardVars("hotpink")["--hustle-fill"]).toBe(DEFAULT_HUSTLE_COLOR);
     expect(hustleCardVars(undefined)["--hustle-fill"]).toBe(DEFAULT_HUSTLE_COLOR);
+  });
+
+  it("always uses white text, even with a missing color", () => {
+    for (const color of [null, "hotpink", "#ffffff", "#9ca3af"]) {
+      expect(hustleCardVars(color)["--hustle-ink"]).toBe("#ffffff");
+    }
+  });
+});
+
+describe("nearestHustleColor", () => {
+  it("returns palette colors unchanged, ignoring letter case", () => {
+    for (const c of HUSTLE_COLORS) {
+      expect(nearestHustleColor(c.value)).toBe(c.value);
+      expect(nearestHustleColor(c.value.toUpperCase())).toBe(c.value);
+    }
+  });
+
+  it("snaps an off-palette color to the closest palette color", () => {
+    expect(nearestHustleColor("#f2a93b")).toBe("#b4502a"); // amber -> Rust
+    expect(nearestHustleColor("#2f64b9")).toBe("#2f64b8"); // one off -> Ocean
+  });
+
+  it("always returns a palette color", () => {
+    const palette = HUSTLE_COLORS.map((c) => c.value);
+    for (const hex of ["#ffffff", "#000000", "#9ca3af", "#ff00ff"]) {
+      expect(palette).toContain(nearestHustleColor(hex));
+    }
   });
 });
 

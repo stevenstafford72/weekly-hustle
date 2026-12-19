@@ -37,7 +37,6 @@ Tests (from `backend/`, pytest config in `pytest.ini`):
 - CORS origins are hardcoded in `main.py` (localhost:5173 and the Vercel domain); add new frontend origins there.
 - `frontend/src/api.js` holds all fetch calls to the backend. `App.jsx` composes `WeekBoard` (weekly grid), `HustleFab`/`HustleActions` (action menu), and portal modals (`AddShiftPortal`, `ManageHustlesPortal`), each with a sibling CSS file.
 - Theming: all colors are CSS variables in `frontend/src/index.css` (`:root[data-theme="dark"|"light"]`); components must use them, never hardcode colors. `index.html` sets `data-theme` before first paint, `theme.js` holds the logic (saved choice > OS setting, View Transitions reveal with an ink-blob mask; `REVEAL_STYLE` switches back to a circle), and `ThemeToggle.jsx` is the header button. Job colors are stored in the DB and are the one exception.
-- Root-level `server.js`/`package.json` are a leftover Express CORS snippet and not part of the running app.
 
 ## Schema changes
 
