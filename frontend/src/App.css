@@ -154,3 +154,31 @@
     font-size: 1.1rem;
   }
 }
+
+/* Earnings on the left, time on the right, under the week board */
+.reports {
+  display: flex;
+  align-items: stretch;
+  gap: 40px;
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.reports-divider {
+  width: 1px;
+  background: var(--border);
+}
+
+/* Phone: earnings above time, each full width, with a horizontal divider */
+@media (max-width: 600px) {
+  .reports {
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .reports-divider {
+    width: auto;
+    height: 1px;
+  }
+}

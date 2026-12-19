@@ -1,9 +1,13 @@
 import WeekBoard from "./WeekBoard";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { getJobs, getShifts, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
 import { getWeekRange, toDateString } from "./week";
+import EarningsReport from "./EarningsReport";
+import TimeReport from "./TimeReport";
+import { weekHours } from "./time";
+import { sampleScenario, sampleStatus, sampleSummary } from "./earnings";
 
 import "./App.css";
 
@@ -31,8 +35,16 @@ function App() {
   const [shifts, setShifts] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [weekRange, setWeekRange] = useState(getWeekRange());
+  // start date of the week whose shifts are in `shifts`; differs while loading
+  const [loadedStart, setLoadedStart] = useState(null);
 
   const { start, end } = weekRange;
+  const hours = useMemo(() => weekHours(shifts), [shifts]);
+  // Sample numbers until GET /weekly-summary exists (see #63, #64)
+  const summary = useMemo(
+    () => sampleSummary(start, { scenario: sampleScenario(window.location.search) }),
+    [start]
+  );
   function weekStart() {
     const newStart = new Date(start + "T00:00:00");
     newStart.setDate(newStart.getDate() - 7);
@@ -50,7 +62,9 @@ function App() {
 
     useEffect(() => {
       getJobs().then(setJobs);
-      getShifts(start, end).then(setShifts);
+      getShifts(start, end)
+        .then(setShifts)
+        .finally(() => setLoadedStart(start));
     }, [start, end]);
 
   async function handleCreateShift(shift) {
@@ -116,6 +130,16 @@ function App() {
         onDeleteJob={handleDeleteJobs}
         onUpdateJob={handleUpdateJobs}
 />
+      <div className="reports">
+        <EarningsReport
+          summary={summary}
+          status={sampleStatus(window.location.search)}
+          onRetry={() => window.location.assign(window.location.pathname)}
+          isSample
+        />
+        <div className="reports-divider" />
+        <TimeReport hours={hours} loading={loadedStart !== start} />
+      </div>
     </div>
   );
 }

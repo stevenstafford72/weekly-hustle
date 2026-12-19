@@ -1,0 +1,169 @@
+/* Weekly time report, to the right of the earnings report. Slice colors are
+   theme variables; work uses the accent, the same purple as the earnings ring. */
+.time-report {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  color: var(--text);
+}
+
+.tr-pie {
+  flex: none;
+}
+
+/* slices and key dots share one color per part */
+.tr-slice--free {
+  fill: var(--time-free);
+  background: var(--time-free);
+}
+
+.tr-slice--work {
+  fill: var(--accent);
+  background: var(--accent);
+}
+
+.tr-slice--sleep {
+  fill: var(--time-sleep);
+  background: var(--time-sleep);
+}
+
+.tr-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tr-headline {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.tr-free {
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--time-free);
+}
+
+.tr-small {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.tr-key {
+  display: grid;
+  gap: 8px;
+}
+
+.tr-key-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.tr-key-row b {
+  min-width: 48px;
+  font-weight: 600;
+}
+
+.tr-key-row span {
+  color: var(--text-muted);
+}
+
+.tr-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 5px;
+}
+
+.tr-note {
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+/* Over-scheduled week: free time is 0h and the text turns amber */
+.tr-free--over {
+  color: var(--time-warn);
+}
+
+.tr-warn {
+  margin-top: -6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--time-warn);
+}
+
+/* Loading: a circle the size of the pie, so nothing jumps */
+.tr-skeleton {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.tr-sk-pie,
+.tr-sk-bar {
+  background: var(--surface-2);
+  border-radius: 8px;
+}
+
+.tr-sk-pie {
+  width: 140px;
+  height: 140px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.tr-sk-bar {
+  width: 160px;
+  height: 20px;
+}
+
+.tr-sk-big {
+  width: 200px;
+  height: 38px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tr-skeleton {
+    animation: tr-pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes tr-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Phone: the pie keeps its size and the key sits beside it, so the headline
+   wraps and the gap tightens to fit a 360px screen. */
+@media (max-width: 600px) {
+  .time-report,
+  .tr-skeleton {
+    gap: 20px;
+  }
+
+  .tr-col {
+    min-width: 0;
+  }
+
+  .tr-headline {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+
+  .tr-free {
+    font-size: 32px;
+  }
+
+  .tr-sk-bar,
+  .tr-sk-big {
+    max-width: 100%;
+  }
+}
