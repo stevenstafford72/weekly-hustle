@@ -2,27 +2,7 @@
 import "./WeekBoard.css";
 import HustleActions from "./HustleActions";
 import { cardKind, hustleCardVars } from "./hustleColor";
-
-const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-
-// Helper Function to find the Sunday that starts the week containing the given date
-function getSunday(date) {
-  const d = new Date(date);
-  // getDay() is 0 on Sunday, so it is the number of days since Sunday
-  d.setDate(d.getDate() - d.getDay());
-  // Reset the time to the start of the day
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-// Helper Function to convert a Date object to a string in the format YYYY-MM-DD
-function toDateString(d) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
+import { DAY_NAMES, getWeekStart, toDateString } from "./week";
 
 // Helper Function to format a time string (HH:MM) into a 12-hour format with am/pm
 function formatTime(t) {
@@ -52,12 +32,12 @@ export default function WeekBoard({
   onDeleteJob,
   onUpdateJob
 }) {
-  const sunday = getSunday(weekOf);
+  const monday = getWeekStart(weekOf);
   const todayStr = getToday();
 
   const days = DAY_NAMES.map((name, i) => {
-    const d = new Date(sunday);
-    d.setDate(sunday.getDate() + i);
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
 
     const dateStr = toDateString(d);
 

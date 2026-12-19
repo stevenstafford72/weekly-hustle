@@ -1,6 +1,6 @@
 .board {
   display: grid;
-  /* Sun-Sat: seven equal columns that fill the width. Below 130px each the
+  /* Mon-Sun: seven equal columns that fill the width. Below 130px each the
      board scrolls sideways inside its own box instead of crushing the cards. */
   grid-template-columns: repeat(7, minmax(130px, 1fr));
   gap: clamp(6px, 0.8vw, 12px);

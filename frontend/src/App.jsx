@@ -3,27 +3,9 @@ import { useState, useEffect } from "react";
 import { getJobs, getShifts, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
+import { getWeekRange, toDateString } from "./week";
 
 import "./App.css";
-
-
-
-function toDateString(d) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  // Construct the date string in the format YYYY-MM-DD
-  return `${y}-${m}-${day}`;
-}
-
-function getWeekRange(date = new Date()) {
-  // Weeks run Sunday to Saturday
-  const sunday = new Date(date);
-  sunday.setDate(sunday.getDate() - sunday.getDay());
-  const saturday = new Date(sunday);
-  saturday.setDate(saturday.getDate() + 6);
-  return { start: toDateString(sunday), end: toDateString(saturday) };
-}
 
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
