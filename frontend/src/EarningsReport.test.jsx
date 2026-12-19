@@ -32,7 +32,7 @@ describe("EarningsReport", () => {
 
   it("draws the ring a third full", () => {
     const html = render();
-    const fraction = Number(/stroke-dasharray="([\d.]+) /.exec(html)[1]) / (2 * Math.PI * 70);
+    const fraction = Number(/stroke-dasharray="([\d.]+) /.exec(html)[1]) / (2 * Math.PI * 54);
     expect(fraction).toBeCloseTo(0.328, 2);
   });
 
@@ -70,7 +70,7 @@ describe("EarningsReport", () => {
     expect(html).toContain("$63 above plan");
     // ring stays exactly full
     const filled = Number(/stroke-dasharray="([\d.]+) /.exec(html)[1]);
-    expect(filled).toBeCloseTo(2 * Math.PI * 70, 1);
+    expect(filled).toBeCloseTo(2 * Math.PI * 54, 1);
   });
 
   it("shows $0 made in a future week", () => {

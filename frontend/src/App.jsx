@@ -5,6 +5,8 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
 import { getWeekRange, toDateString } from "./week";
 import EarningsReport from "./EarningsReport";
+import TimeReport from "./TimeReport";
+import { weekHours } from "./time";
 import { sampleScenario, sampleStatus, sampleSummary } from "./earnings";
 
 import "./App.css";
@@ -35,6 +37,7 @@ function App() {
   const [weekRange, setWeekRange] = useState(getWeekRange());
 
   const { start, end } = weekRange;
+  const hours = useMemo(() => weekHours(shifts), [shifts]);
   // Sample numbers until GET /weekly-summary exists (see #63, #64)
   const summary = useMemo(
     () => sampleSummary(start, { scenario: sampleScenario(window.location.search) }),
@@ -123,12 +126,16 @@ function App() {
         onDeleteJob={handleDeleteJobs}
         onUpdateJob={handleUpdateJobs}
 />
-      <EarningsReport
-        summary={summary}
-        status={sampleStatus(window.location.search)}
-        onRetry={() => window.location.assign(window.location.pathname)}
-        isSample
-      />
+      <div className="reports">
+        <EarningsReport
+          summary={summary}
+          status={sampleStatus(window.location.search)}
+          onRetry={() => window.location.assign(window.location.pathname)}
+          isSample
+        />
+        <div className="reports-divider" />
+        <TimeReport hours={hours} />
+      </div>
     </div>
   );
 }

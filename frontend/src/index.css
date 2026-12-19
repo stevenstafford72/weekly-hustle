@@ -42,6 +42,11 @@
   /* 95% white keeps 4.5:1 on every palette color; 85% fails on teal/forest/rust */
   --hustle-ink-muted: rgba(255, 255, 255, 0.95);
 
+  /* Time report slices (work uses --accent, the same purple as the ring) */
+  --time-free: #4fd1a1;
+  --time-sleep: #5c606b;
+  --time-warn: #f5a524;
+
   color-scheme: dark; /* native selects and scrollbars follow the theme */
 }
 
@@ -82,6 +87,11 @@
   --card-quiet-border: #dfe2e8;
   --card-quiet-text: #15161a;
   --card-quiet-muted: #5f6675;
+
+  /* darker than dark mode so text and slices read on white */
+  --time-free: #0b7a56;
+  --time-sleep: #8a909c;
+  --time-warn: #b45309;
 
   color-scheme: light;
 }

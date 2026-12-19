@@ -1,0 +1,88 @@
+/* Weekly time report, to the right of the earnings report. Slice colors are
+   theme variables; work uses the accent, the same purple as the earnings ring. */
+.time-report {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  color: var(--text);
+}
+
+.tr-pie {
+  flex: none;
+}
+
+/* slices and key dots share one color per part */
+.tr-slice--free {
+  fill: var(--time-free);
+  background: var(--time-free);
+}
+
+.tr-slice--work {
+  fill: var(--accent);
+  background: var(--accent);
+}
+
+.tr-slice--sleep {
+  fill: var(--time-sleep);
+  background: var(--time-sleep);
+}
+
+.tr-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tr-headline {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.tr-free {
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--time-free);
+}
+
+.tr-small {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.tr-key {
+  display: grid;
+  gap: 8px;
+}
+
+.tr-key-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.tr-key-row b {
+  min-width: 48px;
+  font-weight: 600;
+}
+
+.tr-key-row span {
+  color: var(--text-muted);
+}
+
+.tr-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 5px;
+}
+
+.tr-note {
+  font-size: 12px;
+  color: var(--text-faint);
+}

@@ -1,9 +1,9 @@
 import "./EarningsReport.css";
 import { formatMoney, ringFraction, visibleSections } from "./earnings";
 
-const SIZE = 180;
-const STROKE = 10;
-const RADIUS = 70; // as in the D1 design
+const SIZE = 140; // sizes as in the T1 design
+const STROKE = 9;
+const RADIUS = 54;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 function Ring({ made, planned }) {
@@ -125,7 +125,6 @@ export default function EarningsReport({ summary, status = "ready", onRetry, isS
           <div className="er-line">
             <b>{formatMoney(total.made_cents)}</b> made so far
           </div>
-          <div className="er-line">by end of week</div>
         </div>
       </div>
       {isSample && <div className="er-sample">Sample data</div>}

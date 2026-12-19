@@ -1,22 +1,22 @@
 /* Weekly earnings report under the week board. Colors come from the theme
    variables in index.css; the ring uses the accent. */
+/* Sits in the .reports row in App.css, next to the time report */
 .earnings {
-  margin-top: 32px;
-  padding: 28px 0 8px;
-  border-top: 1px solid var(--border);
+  flex: 1 1 0;
+  min-width: 0;
   color: var(--text);
 }
 
 .er-body {
   display: flex;
   align-items: center;
-  gap: 44px;
+  gap: 28px;
 }
 
 .er-ring {
   position: relative;
-  width: 180px;
-  height: 180px;
+  width: 140px;
+  height: 140px;
   flex: none;
 }
 
@@ -39,13 +39,13 @@
 }
 
 .er-ring-amount {
-  font-size: 34px;
+  font-size: 26px;
   font-weight: 700;
   letter-spacing: -0.03em;
 }
 
 .er-ring-label {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--accent);
 }
@@ -53,16 +53,16 @@
 .er-col {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 12px;
 }
 
 .er-headline {
-  font-size: 26px;
+  font-size: 20px;
   font-weight: 600;
 }
 
 .er-small {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 400;
   color: var(--text-muted);
 }
@@ -72,8 +72,8 @@
 }
 
 .er-line {
-  margin-top: 4px;
-  font-size: 14px;
+  margin-top: 2px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--text-muted);
 }
@@ -92,7 +92,7 @@
 }
 
 .er-eyebrow + .er-headline {
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .er-rule {
@@ -107,8 +107,8 @@
 }
 
 .er-total-amount {
-  margin-top: 4px;
-  font-size: 48px;
+  margin-top: 2px;
+  font-size: 38px;
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.1;
@@ -128,8 +128,8 @@
 }
 
 .er-sk-ring {
-  width: 180px;
-  height: 180px;
+  width: 140px;
+  height: 140px;
   flex: none;
   border-radius: 50%;
 }
@@ -141,24 +141,24 @@
 }
 
 .er-sk-wide {
-  width: 280px;
-  height: 30px;
+  width: 220px;
+  height: 26px;
 }
 
 .er-sk-big {
-  width: 180px;
-  height: 48px;
+  width: 160px;
+  height: 38px;
 }
 
 .er-skeleton .er-col {
-  min-width: 280px;
+  min-width: 220px;
 }
 
 .er-error {
   display: flex;
   align-items: center;
   gap: 16px;
-  min-height: 180px;
+  min-height: 140px;
   color: var(--text-muted);
 }
 
