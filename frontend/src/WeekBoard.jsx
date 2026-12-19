@@ -42,10 +42,6 @@ function getToday() {
   return toDateString(new Date());
 }
 
-
-
-
-// Helper Function to format a duration in minutes into a human-readable string (e.g., "2h 30m")
 export default function WeekBoard({
   shifts = [],
   jobs = [],
