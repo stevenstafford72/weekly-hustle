@@ -3,6 +3,7 @@ import {
   formatMoney,
   ringFraction,
   sampleScenario,
+  sampleStatus,
   sampleSummary,
   visibleSections,
 } from "./earnings";
@@ -133,5 +134,14 @@ describe("visibleSections", () => {
 
   it("shows an empty ring with a hint when there is nothing", () => {
     expect(sections("empty")).toEqual({ ring: true, salary: false, hustleEmpty: true });
+  });
+});
+
+describe("sampleStatus", () => {
+  it("previews loading and error, otherwise is ready", () => {
+    expect(sampleStatus("?sample=loading")).toBe("loading");
+    expect(sampleStatus("?sample=error")).toBe("error");
+    expect(sampleStatus("?sample=over")).toBe("ready");
+    expect(sampleStatus("")).toBe("ready");
   });
 });

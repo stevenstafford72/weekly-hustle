@@ -9,7 +9,11 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 function Ring({ made, planned }) {
   const filled = ringFraction(made, planned) * CIRCUMFERENCE;
   return (
-    <div className="er-ring">
+    <div
+      className="er-ring"
+      role="img"
+      aria-label={`${formatMoney(made)} of ${formatMoney(planned)} hustle money made`}
+    >
       <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
         <g transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`} fill="none" strokeWidth={STROKE} strokeLinecap="round">
           <circle className="er-ring-track" cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} />
@@ -35,7 +39,39 @@ function Ring({ made, planned }) {
 // Read-only weekly earnings report. It only draws the summary it is given
 // (see earnings.js for the shape); the big numbers are always the plan and
 // "made" is the smaller line under them.
-export default function EarningsReport({ summary, isSample = false }) {
+export default function EarningsReport({ summary, status = "ready", onRetry, isSample = false }) {
+  if (status === "loading") {
+    return (
+      <section className="earnings" aria-label="Weekly earnings" aria-busy="true">
+        <div className="er-body er-skeleton" aria-hidden="true">
+          <div className="er-sk-ring" />
+          <div className="er-col">
+            <div className="er-sk-bar er-sk-wide" />
+            <div className="er-sk-bar" />
+          </div>
+          <div className="er-vrule" />
+          <div className="er-total">
+            <div className="er-sk-bar" />
+            <div className="er-sk-bar er-sk-big" />
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (status === "error" || !summary) {
+    return (
+      <section className="earnings" aria-label="Weekly earnings">
+        <div className="er-error" role="alert">
+          <span>Couldn't load this week's earnings.</span>
+          <button type="button" className="er-retry" onClick={onRetry}>
+            Retry
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   const { hustle, salary, total } = summary;
   const show = visibleSections(summary);
   const stillToEarn = hustle.planned_cents - hustle.made_cents;

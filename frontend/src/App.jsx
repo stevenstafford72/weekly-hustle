@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
 import { getWeekRange, toDateString } from "./week";
 import EarningsReport from "./EarningsReport";
-import { sampleScenario, sampleSummary } from "./earnings";
+import { sampleScenario, sampleStatus, sampleSummary } from "./earnings";
 
 import "./App.css";
 
@@ -123,7 +123,12 @@ function App() {
         onDeleteJob={handleDeleteJobs}
         onUpdateJob={handleUpdateJobs}
 />
-      <EarningsReport summary={summary} isSample />
+      <EarningsReport
+        summary={summary}
+        status={sampleStatus(window.location.search)}
+        onRetry={() => window.location.assign(window.location.pathname)}
+        isSample
+      />
     </div>
   );
 }

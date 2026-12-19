@@ -80,4 +80,22 @@ describe("EarningsReport", () => {
     expect(html).toContain("<b>$0</b> made so far");
     expect(html).toContain("$549 still to earn");
   });
+
+  it("labels the ring for screen readers", () => {
+    expect(render()).toContain('aria-label="$180 of $549 hustle money made"');
+  });
+
+  it("shows a skeleton while loading, without numbers", () => {
+    const html = renderToStaticMarkup(<EarningsReport summary={null} status="loading" />);
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain("er-skeleton");
+    expect(html).not.toContain("$");
+  });
+
+  it("shows an error line with a Retry button", () => {
+    const html = renderToStaticMarkup(<EarningsReport summary={null} status="error" />);
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Couldn&#x27;t load this week&#x27;s earnings.");
+    expect(html).toContain(">Retry</button>");
+  });
 });

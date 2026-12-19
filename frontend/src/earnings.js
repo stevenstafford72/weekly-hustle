@@ -22,6 +22,12 @@ export function sampleScenario(search = "") {
   return SAMPLE_SCENARIOS.includes(value) ? value : null;
 }
 
+// "?sample=loading" and "?sample=error" preview those two states
+export function sampleStatus(search = "") {
+  const value = new URLSearchParams(search).get("sample");
+  return value === "loading" || value === "error" ? value : "ready";
+}
+
 // Whole dollars for display: 170400 -> "$1,704"
 export function formatMoney(cents) {
   const dollars = Math.round(Number(cents || 0) / 100);

@@ -79,4 +79,16 @@ export async function createShift(shift) {
         return await response.json();
     }
 
-
+// Planned and made earnings for a week (shape: see earnings.js). The backend
+// endpoint does not exist yet (#64), so nothing calls this until it does.
+export async function getWeeklySummary(start, end) {
+    if (!start || !end) {
+        throw new Error("Start and end dates are required");
+    }
+    const params = new URLSearchParams({ start, end });
+    const response = await fetch(`${API_URL}/weekly-summary?${params.toString()}`);
+    if (!response.ok) {
+        throw new Error(`Request failed: ${response.status}`)
+    }
+    return await response.json();
+}
