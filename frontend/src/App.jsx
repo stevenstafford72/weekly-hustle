@@ -1,9 +1,11 @@
 import WeekBoard from "./WeekBoard";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { getJobs, getShifts, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
 import { getWeekRange, toDateString } from "./week";
+import EarningsReport from "./EarningsReport";
+import { sampleScenario, sampleSummary } from "./earnings";
 
 import "./App.css";
 
@@ -33,6 +35,11 @@ function App() {
   const [weekRange, setWeekRange] = useState(getWeekRange());
 
   const { start, end } = weekRange;
+  // Sample numbers until GET /weekly-summary exists (see #63, #64)
+  const summary = useMemo(
+    () => sampleSummary(start, { scenario: sampleScenario(window.location.search) }),
+    [start]
+  );
   function weekStart() {
     const newStart = new Date(start + "T00:00:00");
     newStart.setDate(newStart.getDate() - 7);
@@ -116,6 +123,7 @@ function App() {
         onDeleteJob={handleDeleteJobs}
         onUpdateJob={handleUpdateJobs}
 />
+      <EarningsReport summary={summary} isSample />
     </div>
   );
 }
