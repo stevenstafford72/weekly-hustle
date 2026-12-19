@@ -40,4 +40,44 @@ describe("EarningsReport", () => {
     expect(render()).not.toContain("Sample data");
     expect(render(null, { isSample: true })).toContain("Sample data");
   });
+
+  it("hides the salary section without a salary job", () => {
+    const html = render("no-salary");
+    expect(html).not.toContain("Salary job");
+    expect(html).toContain("$549"); // the total equals the hustles
+    expect(html).toContain("$180");
+  });
+
+  it("hides the ring when there is only a salary job", () => {
+    const html = render("salary-only");
+    expect(html).not.toContain("er-ring");
+    expect(html).not.toContain("still to earn");
+    expect(html).toContain("Salary job");
+    expect(html).toContain("$1,155");
+  });
+
+  it("says so when no hustle shifts are planned", () => {
+    const html = render("empty");
+    expect(html).toContain("No hustle shifts planned yet");
+    expect(html).not.toContain("Salary job");
+    expect(html).not.toContain("er-ring-fill");
+  });
+
+  it("shows the real amount when more was made than planned", () => {
+    const html = render("over");
+    expect(html).toContain("of $549 made");
+    expect(html).toContain("$612");
+    expect(html).toContain("$63 above plan");
+    // ring stays exactly full
+    const filled = Number(/stroke-dasharray="([\d.]+) /.exec(html)[1]);
+    expect(filled).toBeCloseTo(2 * Math.PI * 70, 1);
+  });
+
+  it("shows $0 made in a future week", () => {
+    const html = renderToStaticMarkup(
+      <EarningsReport summary={sampleSummary("2026-12-21", { today })} />
+    );
+    expect(html).toContain("<b>$0</b> made so far");
+    expect(html).toContain("$549 still to earn");
+  });
 });

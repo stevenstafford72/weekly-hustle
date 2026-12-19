@@ -1,5 +1,5 @@
 import "./EarningsReport.css";
-import { formatMoney, ringFraction } from "./earnings";
+import { formatMoney, ringFraction, visibleSections } from "./earnings";
 
 const SIZE = 180;
 const STROKE = 10;
@@ -37,35 +37,47 @@ function Ring({ made, planned }) {
 // "made" is the smaller line under them.
 export default function EarningsReport({ summary, isSample = false }) {
   const { hustle, salary, total } = summary;
+  const show = visibleSections(summary);
   const stillToEarn = hustle.planned_cents - hustle.made_cents;
 
   return (
     <section className="earnings" aria-label="Weekly earnings">
       <div className="er-body">
-        <Ring made={hustle.made_cents} planned={hustle.planned_cents} />
+        {show.ring && <Ring made={hustle.made_cents} planned={hustle.planned_cents} />}
 
         <div className="er-col">
-          <div>
-            <div className="er-headline">
-              <span className="er-accent">{formatMoney(hustle.made_cents)}</span>{" "}
-              <span className="er-small">of {formatMoney(hustle.planned_cents)} made</span>
+          {show.ring && (
+            <div>
+              {show.hustleEmpty ? (
+                <div className="er-headline er-small">No hustle shifts planned yet</div>
+              ) : (
+                <>
+                  <div className="er-headline">
+                    <span className="er-accent">{formatMoney(hustle.made_cents)}</span>{" "}
+                    <span className="er-small">of {formatMoney(hustle.planned_cents)} made</span>
+                  </div>
+                  <div className="er-line">
+                    {stillToEarn >= 0
+                      ? `${formatMoney(stillToEarn)} still to earn`
+                      : `${formatMoney(-stillToEarn)} above plan`}
+                  </div>
+                </>
+              )}
             </div>
-            <div className="er-line">{formatMoney(stillToEarn)} still to earn</div>
-          </div>
+          )}
+
+          {show.ring && show.salary && <div className="er-rule" />}
 
           {salary && (
-            <>
-              <div className="er-rule" />
-              <div>
-                <div className="er-eyebrow">Salary job</div>
-                <div className="er-headline">
-                  {formatMoney(salary.workday_cents)} <span className="er-small">a workday</span>
-                </div>
-                <div className="er-line">
-                  {formatMoney(salary.made_cents)} of {formatMoney(salary.planned_cents)} this week
-                </div>
+            <div>
+              <div className="er-eyebrow">Salary job</div>
+              <div className="er-headline">
+                {formatMoney(salary.workday_cents)} <span className="er-small">a workday</span>
               </div>
-            </>
+              <div className="er-line">
+                {formatMoney(salary.made_cents)} of {formatMoney(salary.planned_cents)} this week
+              </div>
+            </div>
           )}
         </div>
 
