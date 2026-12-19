@@ -31,25 +31,40 @@ export function nextFreeColor(jobs) {
   return (HUSTLE_COLORS.find((c) => !used.has(c.value)) ?? HUSTLE_COLORS[0]).value;
 }
 
-// Relative luminance (0 black .. 1 white) of a #rrggbb color
-function luminance(hex) {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+function rgb(hex) {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 }
 
-// CSS variables for a filled card: the job's color, with white text, or dark
-// text when the color is pale (old jobs may hold amber or gray). A missing or
-// invalid color uses the default.
+// The palette color closest to a #rrggbb color. Palette colors come back
+// as they are; anything else (old jobs may hold a pale amber or gray that
+// white text can't be read on) snaps to the nearest one. Display only: the
+// saved color is unchanged until the job is edited.
+export function nearestHustleColor(hex) {
+  const match = HUSTLE_COLORS.find((c) => c.value === hex.toLowerCase());
+  if (match) return match.value;
+  const [r, g, b] = rgb(hex);
+  let best = HUSTLE_COLORS[0];
+  let bestDistance = Infinity;
+  for (const c of HUSTLE_COLORS) {
+    const [cr, cg, cb] = rgb(c.value);
+    const distance = (r - cr) ** 2 + (g - cg) ** 2 + (b - cb) ** 2;
+    if (distance < bestDistance) {
+      best = c;
+      bestDistance = distance;
+    }
+  }
+  return best.value;
+}
+
+// CSS variables for a filled card: the job's color (snapped to the palette)
+// with white text. A missing or invalid color uses the default.
 export function hustleCardVars(color) {
-  const fill = typeof color === "string" && HEX.test(color) ? color : DEFAULT_HUSTLE_COLOR;
-  // white text gets 4.5:1 on anything darker than this luminance
-  const darkText = luminance(fill) > 0.18;
+  const fill = typeof color === "string" && HEX.test(color)
+    ? nearestHustleColor(color)
+    : DEFAULT_HUSTLE_COLOR;
   return {
     "--hustle-fill": fill,
-    "--hustle-ink": darkText ? "#15161a" : "#ffffff",
-    "--hustle-ink-muted": darkText ? "rgba(21, 22, 26, 0.8)" : "rgba(255, 255, 255, 0.95)",
+    "--hustle-ink": "#ffffff",
+    "--hustle-ink-muted": "rgba(255, 255, 255, 0.95)",
   };
 }
