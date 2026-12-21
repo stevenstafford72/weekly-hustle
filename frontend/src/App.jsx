@@ -3,6 +3,8 @@ import { useState, useEffect, useMemo } from "react";
 import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
+import SettingsMenu from "./SettingsMenu";
+import ManageHustlesPortal from "./ManageHustlesPortal";
 import { getWeekRange, toDateString } from "./week";
 import EarningsReport from "./EarningsReport";
 import TimeReport from "./TimeReport";
@@ -37,6 +39,7 @@ function App() {
   // Blocked time for the shown week. Only the board uses it: the reports
   // get shifts only, so events never change money or work hours.
   const [events, setEvents] = useState([]);
+  const [showManageHustles, setShowManageHustles] = useState(false);
   const [weekRange, setWeekRange] = useState(getWeekRange());
   // start date of the week whose shifts are in `shifts`; differs while loading
   const [loadedStart, setLoadedStart] = useState(null);
@@ -143,6 +146,7 @@ function App() {
             <button className="week-navigation-button" onClick={weekEnd}><ArrowRight /></button>
           </div>
           <ThemeToggle />
+          <SettingsMenu onManageHustles={() => setShowManageHustles(true)} />
         </div>
       </header>
 
@@ -156,9 +160,16 @@ function App() {
         onCreateEvent={handleCreateEvent}
         onDeleteEvent={handleDeleteEvent}
         onCreateJob={handleCreateJobs}
-        onDeleteJob={handleDeleteJobs}
-        onUpdateJob={handleUpdateJobs}
-/>
+      />
+      {showManageHustles && (
+        <ManageHustlesPortal
+          jobs={jobs}
+          onCreateJob={handleCreateJobs}
+          onUpdateJob={handleUpdateJobs}
+          onDeleteJob={handleDeleteJobs}
+          onClose={() => setShowManageHustles(false)}
+        />
+      )}
       <div className="reports">
         <EarningsReport
           summary={summary}

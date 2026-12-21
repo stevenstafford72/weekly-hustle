@@ -1,0 +1,39 @@
+.settings-menu {
+  position: relative;
+}
+
+.settings-menu-list {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  min-width: 180px;
+  padding: 4px;
+  border: 1px solid var(--border-hover);
+  border-radius: 12px;
+  background: var(--surface-2);
+  box-shadow: 0 8px 24px var(--shadow-color);
+}
+
+.settings-menu-item {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-menu-item:hover {
+  background: var(--surface-hover);
+}
+
+.settings-menu-item:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}

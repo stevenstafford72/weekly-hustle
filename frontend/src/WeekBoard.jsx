@@ -3,7 +3,6 @@ import { useState } from "react";
 import "./WeekBoard.css";
 import DayAdd from "./DayAdd";
 import UndoToast from "./UndoToast";
-import HustleActions from "./HustleActions";
 import { cardKind, hustleCardVars } from "./hustleColor";
 import { DAY_NAMES, getWeekStart, toDateString } from "./week";
 import { dayItems, eventCardVars, eventEnd } from "./events";
@@ -36,8 +35,6 @@ export default function WeekBoard({
   onCreateEvent,
   onDeleteEvent,
   onCreateJob,
-  onDeleteJob,
-  onUpdateJob
 }) {
   // One pop-up open at a time: the date of the lane it is open in
   const [openDay, setOpenDay] = useState(null);
@@ -194,7 +191,6 @@ export default function WeekBoard({
           onDismiss={() => setToast(null)}
         />
       )}
-        <HustleActions jobs={jobs} onCreateShift={onCreateShift} onCreateJob={onCreateJob} onDeleteJob={onDeleteJob} onUpdateJob={onUpdateJob} />
     </>
   );
 }
