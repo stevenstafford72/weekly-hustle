@@ -214,7 +214,9 @@ def delete_shift(shift_id: int, conn: DbConn):
         "DELETE FROM shifts WHERE id = %s RETURNING id",
         (shift_id,),
     ).fetchone()
-    return row
+    if row is None:
+        raise HTTPException(status_code=404, detail="Shift not found")
+    return {"deleted": row["id"]}
 
 
 @app.post("/events", response_model=Event, status_code=201)
