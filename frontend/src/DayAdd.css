@@ -1,0 +1,241 @@
+/* The + under a day's cards and its pop-up. Form look (.shift-input,
+   .shift-save-btn ...) comes from AddShiftPortal.css. */
+
+.day-add {
+  margin-top: 8px;
+}
+
+.day-add-btn {
+  display: block;
+  width: 100%;
+  height: 32px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-faint);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.day-add-btn:hover {
+  background: var(--surface-2);
+  color: var(--accent);
+}
+
+.day-add-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* sits in the lane where the + was, so it never runs off the screen edge */
+.day-add-panel {
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.day-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.day-add-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.day-add-form .shift-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.day-add-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.day-add-length {
+  margin-left: 4px;
+  color: var(--text-faint);
+  font-weight: 500;
+}
+
+.day-add-jobs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-add-job {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.day-add-job:hover {
+  background: var(--surface-hover);
+}
+
+.day-add-job:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.day-add-dot {
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.day-add-job-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.day-add-pill {
+  flex-shrink: 0;
+  padding: 0 7px;
+  border: 1px solid var(--border-hover);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.day-add-new {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.day-add-new .shift-input {
+  flex: 1;
+}
+
+.day-add-new .shift-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.day-add-cancel {
+  align-self: center;
+  padding: 2px 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.day-add-cancel:hover {
+  color: var(--text);
+}
+
+.day-add-seg {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.day-add-seg-btn {
+  height: 26px;
+  padding: 0 2px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.day-add-seg-btn.is-active {
+  background: var(--accent-fill);
+  color: #fff;
+}
+
+.day-add-money {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.day-add-money:focus-within {
+  border-color: var(--accent);
+}
+
+.day-add-money input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
+.day-add-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.day-add-actions .shift-cancel-btn,
+.day-add-actions .shift-save-btn {
+  height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+/* phones: days stack, so the + and its pop-up line up with the cards */
+@media (max-width: 720px) {
+  .day-add {
+    padding: 0 10%;
+  }
+}

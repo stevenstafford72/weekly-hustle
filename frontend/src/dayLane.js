@@ -1,0 +1,69 @@
+// Logic behind the day-lane pop-up (DayAdd.jsx): what gets sent to the API and
+// the "create the job, then the shift" flow. Pure, so it is unit-tested in
+// dayLane.test.js without a browser.
+
+import { defaultColorFor } from "./hustleColor";
+import { formatClock, toHHMM } from "./timePicker";
+
+export const NEW_JOB_PAY_TYPES = [
+  { value: "hourly", label: "Hourly", suffix: "/hr", placeholder: "18.00", rateLabel: "Hourly rate" },
+  { value: "per_gig", label: "Per gig", suffix: "/hr", placeholder: "15.00", rateLabel: "Minimum hourly" },
+  { value: "salary", label: "Salary", suffix: "/yr", placeholder: "55000", rateLabel: "Yearly salary" },
+];
+
+// The shift the API expects. shift_date is the lane's day, never asked for.
+export function shiftPayload({ jobId, dateStr, startMin, length }) {
+  return {
+    job_id: Number(jobId),
+    shift_date: dateStr,
+    start_time: toHHMM(startMin),
+    end_time: toHHMM(startMin + length),
+    planned_minutes: length,
+    status: "planned",
+  };
+}
+
+// "" when the new-job fields are fine, else a message for the user.
+export function validateNewJob({ name, rate }) {
+  if (!String(name ?? "").trim()) return "Give this job a name.";
+  if (rate !== "" && rate != null) {
+    const n = Number(rate);
+    if (!Number.isFinite(n) || n < 0) return "Enter a pay of 0 or more, or leave it blank.";
+  }
+  return "";
+}
+
+// A new job from the pop-up's three fields. The app picks the color
+// (salary = Plain, everything else the next free one).
+export function newJobPayload({ name, payType, rate, jobs }) {
+  return {
+    name: name.trim(),
+    job_type: "other",
+    pay_type: payType,
+    hourly_rate: rate === "" || rate == null ? null : Number(rate),
+    gets_tips: false,
+    color: defaultColorFor(payType, jobs),
+    notes: "",
+  };
+}
+
+// Text for the Undo toast: "Sams Club, 5:00 PM – 9:00 PM"
+export function addedMessage(jobName, startMin, length) {
+  return `${jobName}, ${formatClock(startMin)} – ${formatClock(startMin + length)}`;
+}
+
+// Saves one shift, creating the job first when `job` is a new-job draft.
+// - `existingJob`: a saved job (picked from the list, or created by an earlier
+//   try that then failed). It is never created twice.
+// - `onJobCreated` runs right after the job is saved, so the caller can keep it
+//   if the shift then fails and the user retries.
+// Returns { job, shift }; anything thrown leaves the caller's hours untouched.
+export async function addShift({ existingJob, draft, jobs, dateStr, startMin, length, onCreateJob, onCreateShift, onJobCreated }) {
+  let job = existingJob;
+  if (!job) {
+    job = await onCreateJob(newJobPayload({ ...draft, jobs }));
+    onJobCreated?.(job);
+  }
+  const shift = await onCreateShift(shiftPayload({ jobId: job.id, dateStr, startMin, length }));
+  return { job, shift };
+}

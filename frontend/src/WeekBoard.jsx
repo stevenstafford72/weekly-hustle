@@ -1,5 +1,8 @@
 
+import { useState } from "react";
 import "./WeekBoard.css";
+import DayAdd from "./DayAdd";
+import UndoToast from "./UndoToast";
 import HustleActions from "./HustleActions";
 import { cardKind, hustleCardVars } from "./hustleColor";
 import { DAY_NAMES, getWeekStart, toDateString } from "./week";
@@ -33,6 +36,10 @@ export default function WeekBoard({
   onDeleteJob,
   onUpdateJob
 }) {
+  // One pop-up open at a time: the date of the lane it is open in
+  const [openDay, setOpenDay] = useState(null);
+  const [toast, setToast] = useState(null); // { id, message, shiftId }
+
   const monday = getWeekStart(weekOf);
   const todayStr = getToday();
 
@@ -74,6 +81,7 @@ export default function WeekBoard({
       events: dayEvents,
       totalMinutes,
       totalPay,
+      label: d.toLocaleDateString(undefined, { weekday: "long" }),
     };
   });
 
@@ -136,10 +144,30 @@ export default function WeekBoard({
               })}
             </div>
 
+            <DayAdd
+              dateStr={weekOf.dateStr}
+              dayLabel={weekOf.label}
+              jobs={jobs}
+              open={openDay === weekOf.dateStr}
+              onOpen={() => setOpenDay(weekOf.dateStr)}
+              onClose={() => setOpenDay(null)}
+              onCreateShift={onCreateShift}
+              onCreateJob={onCreateJob}
+              onAdded={({ message, shiftId }) => setToast({ id: Date.now(), message, shiftId })}
+            />
+
             </div>
         
         ))}  
       </div>
+      {toast && (
+        <UndoToast
+          key={toast.id}
+          message={toast.message}
+          onUndo={() => onDeleteShift(toast.shiftId)}
+          onDismiss={() => setToast(null)}
+        />
+      )}
         <HustleActions jobs={jobs} onCreateShift={onCreateShift} onCreateJob={onCreateJob} onDeleteJob={onDeleteJob} onUpdateJob={onUpdateJob} />
     </>
   );
