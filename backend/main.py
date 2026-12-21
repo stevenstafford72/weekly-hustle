@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from psycopg.rows import dict_row
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 load_dotenv()
 
@@ -77,6 +77,29 @@ class ShiftCreate(BaseModel):
 
 class Shift(ShiftCreate):
     id: int
+
+
+class EventCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+    event_date: date
+    start_time: time
+    planned_minutes: int = Field(gt=0)
+    color: str | None = None  # None = Plain
+    notes: str = Field(default="", max_length=300)
+
+    # Mirrors schema.sql: CHECK (length(btrim(title)) > 0). Strip first, so a
+    # title of only spaces is rejected instead of stored.
+    @field_validator("title", mode="before")
+    @classmethod
+    def _strip_title(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class Event(EventCreate):
+    id: int
+
+# Every events column the API returns (a constant, never user input).
+EVENT_COLUMNS = "id, title, event_date, start_time, planned_minutes, color, notes"
 
 
 
@@ -192,3 +215,54 @@ def delete_shift(shift_id: int, conn: DbConn):
         (shift_id,),
     ).fetchone()
     return row
+
+
+@app.post("/events", response_model=Event, status_code=201)
+def create_event(event: EventCreate, conn: DbConn):
+    row = conn.execute(
+        f"""
+        INSERT INTO events (title, event_date, start_time, planned_minutes, color, notes)
+        VALUES (%s, %s, %s, %s, %s, %s)
+        RETURNING {EVENT_COLUMNS}
+        """,
+        (event.title, event.event_date, event.start_time, event.planned_minutes, event.color, event.notes),
+    ).fetchone()
+    return row
+
+
+@app.get("/events", response_model=list[Event])
+def list_events(start: date, end: date, conn: DbConn):
+    rows = conn.execute(
+        f"""
+        SELECT {EVENT_COLUMNS}
+        FROM events
+        WHERE event_date BETWEEN %s AND %s
+        ORDER BY event_date, start_time, id
+        """,
+        (start, end),
+    ).fetchall()
+    return rows
+
+
+@app.put("/events/{event_id}", response_model=Event)
+def update_event(event_id: int, event: EventCreate, conn: DbConn):
+    row = conn.execute(
+        f"""
+        UPDATE events
+        SET title = %s, event_date = %s, start_time = %s, planned_minutes = %s, color = %s, notes = %s
+        WHERE id = %s
+        RETURNING {EVENT_COLUMNS}
+        """,
+        (event.title, event.event_date, event.start_time, event.planned_minutes, event.color, event.notes, event_id),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    return row
+
+
+@app.delete("/events/{event_id}")
+def delete_event(event_id: int, conn: DbConn):
+    row = conn.execute("DELETE FROM events WHERE id = %s RETURNING id", (event_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    return {"deleted": row["id"]}

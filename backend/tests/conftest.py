@@ -59,6 +59,12 @@ def shift_payload():
 
 
 @pytest.fixture
+def event_payload():
+    """The smallest valid EventCreate payload: only the required fields."""
+    return {"title": "Study session", "event_date": "2026-12-15", "start_time": "18:00", "planned_minutes": 120}
+
+
+@pytest.fixture
 def schema_check_choices():
     """Return the allowed values from a `CHECK (<column> IN (...))` in schema.sql.
 

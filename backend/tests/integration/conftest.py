@@ -130,6 +130,35 @@ def insert_job(db):
     return _insert
 
 
+EVENT_COLUMNS = "id, title, event_date, start_time, planned_minutes, color, notes"
+
+
+@pytest.fixture
+def insert_event(db):
+    """Factory: insert an event straight into the DB with SQL and return the stored row."""
+
+    def _insert(**overrides):
+        values = {
+            "title": "Study session",
+            "event_date": "2026-12-15",
+            "start_time": "18:00",
+            "planned_minutes": 120,
+            "color": None,
+            "notes": "",
+        }
+        values.update(overrides)
+        return db.execute(
+            f"""
+            INSERT INTO events (title, event_date, start_time, planned_minutes, color, notes)
+            VALUES (%(title)s, %(event_date)s, %(start_time)s, %(planned_minutes)s, %(color)s, %(notes)s)
+            RETURNING {EVENT_COLUMNS}
+            """,
+            values,
+        ).fetchone()
+
+    return _insert
+
+
 @dataclass
 class Scratch:
     """A throwaway schema in the test DB: its connection and its name."""
