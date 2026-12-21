@@ -221,3 +221,52 @@ def test_events_table_rejects_invalid_rows(scratch_schema, values):
     # Act / Assert
     with pytest.raises(psycopg.errors.IntegrityError):
         conn.execute(f"INSERT INTO events (title, event_date, start_time, planned_minutes) VALUES {values}")
+
+
+# --- 006: usual hours -----------------------------------------------------------
+
+MIGRATION_006 = BACKEND / "migrations" / "006_add_usual_hours.sql"
+
+
+def make_pre_006_db(conn):
+    """schema.sql without the usual-hours columns, as dev and prod have it before 006."""
+    conn.execute(SCHEMA_SQL.read_text())
+    expected = schema_check.snapshot(conn, conn.execute("SELECT current_schema() AS s").fetchone()["s"])
+    conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_usual_hours_pair_check")
+    conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_usual_hours_differ_check")
+    conn.execute("ALTER TABLE jobs DROP COLUMN usual_start")
+    conn.execute("ALTER TABLE jobs DROP COLUMN usual_end")
+    return expected
+
+
+def test_migration_006_matches_schema_sql_and_is_rerunnable(scratch_schema):
+    conn = scratch_schema.conn
+    expected = make_pre_006_db(conn)
+
+    for _ in range(2):
+        conn.execute(MIGRATION_006.read_text())
+
+    assert schema_check.diff(expected, schema_check.snapshot(conn, scratch_schema.name)) == []
+
+
+def test_migration_006_keeps_existing_jobs_with_empty_usual_hours(scratch_schema):
+    conn = scratch_schema.conn
+    make_pre_006_db(conn)
+    conn.execute("INSERT INTO jobs (name, pay_type, color) VALUES ('Momentum', 'salary', NULL), ('Uber', 'per_gig', '#0e7c86')")
+
+    conn.execute(MIGRATION_006.read_text())
+
+    rows = conn.execute("SELECT name, color, usual_start, usual_end FROM jobs ORDER BY id").fetchall()
+    assert rows == [
+        {"name": "Momentum", "color": None, "usual_start": None, "usual_end": None},
+        {"name": "Uber", "color": "#0e7c86", "usual_start": None, "usual_end": None},
+    ]
+
+
+@pytest.mark.parametrize("values", ["'08:00', NULL", "NULL, '16:00'", "'08:00', '08:00'"], ids=["start only", "end only", "equal"])
+def test_jobs_table_rejects_invalid_usual_hours(scratch_schema, values):
+    conn = scratch_schema.conn
+    conn.execute(SCHEMA_SQL.read_text())
+
+    with pytest.raises(psycopg.errors.CheckViolation):
+        conn.execute(f"INSERT INTO jobs (name, pay_type, usual_start, usual_end) VALUES ('X', 'salary', {values})")

@@ -47,6 +47,18 @@ class JobCreate(BaseModel):
     gets_tips: bool = False
     color: str | None = None
     notes: str = ""
+    # A salary job's usual hours: one tap adds a shift with them. Both or neither.
+    usual_start: time | None = None
+    usual_end: time | None = None
+
+    # Mirrors schema.sql: jobs_usual_hours_pair_check and jobs_usual_hours_differ_check
+    @model_validator(mode="after")
+    def _usual_hours(self):
+        if (self.usual_start is None) != (self.usual_end is None):
+            raise ValueError("usual_start and usual_end must both be set or both be empty")
+        if self.usual_start is not None and self.usual_start == self.usual_end:
+            raise ValueError("usual_start and usual_end must be different")
+        return self
 
 class Job(JobCreate):
     id: int
@@ -54,7 +66,7 @@ class Job(JobCreate):
 # Every jobs column the API returns. One list for INSERT/UPDATE RETURNING and SELECT,
 # so an endpoint can't silently drop a column. A constant, never user input, so the
 # f-strings that use it are not an injection risk.
-JOB_COLUMNS = "id, name, job_type, pay_type, hourly_rate, gets_tips, color, notes"
+JOB_COLUMNS = "id, name, job_type, pay_type, hourly_rate, gets_tips, color, notes, usual_start, usual_end"
 
 class ShiftCreate(BaseModel):
     job_id: int
@@ -119,11 +131,12 @@ def db_check(conn: DbConn):
 def create_job(job: JobCreate, conn: DbConn):
     row = conn.execute(
         f"""
-        INSERT INTO jobs (name, job_type, pay_type, hourly_rate, gets_tips, color, notes)
-        VALUES (%s, %s, %s, %s, %s, %s, %s)
+        INSERT INTO jobs (name, job_type, pay_type, hourly_rate, gets_tips, color, notes, usual_start, usual_end)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING {JOB_COLUMNS}
         """,
-        (job.name, job.job_type, job.pay_type, job.hourly_rate, job.gets_tips, job.color, job.notes),
+        (job.name, job.job_type, job.pay_type, job.hourly_rate, job.gets_tips, job.color, job.notes,
+         job.usual_start, job.usual_end),
     ).fetchone()
     return row
 
@@ -133,12 +146,12 @@ def update_job(job_id: int, job: JobCreate, conn: DbConn):
         f"""
         UPDATE jobs
         SET name = %s, job_type = %s, pay_type = %s, hourly_rate = %s,
-            gets_tips = %s, color = %s, notes = %s
+            gets_tips = %s, color = %s, notes = %s, usual_start = %s, usual_end = %s
         WHERE id = %s
         RETURNING {JOB_COLUMNS}
         """,
         (job.name, job.job_type, job.pay_type, job.hourly_rate,
-         job.gets_tips, job.color, job.notes, job_id),
+         job.gets_tips, job.color, job.notes, job.usual_start, job.usual_end, job_id),
     ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Job not found")

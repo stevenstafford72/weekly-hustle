@@ -5,6 +5,7 @@ choices, ge=0, Decimal, defaults), not Pydantic's own behavior.
 Each test follows Arrange / Act / Assert and checks one behavior.
 """
 
+from datetime import time
 from decimal import Decimal
 from typing import get_args
 
@@ -32,6 +33,8 @@ def test_job_create_accepts_minimal_valid_payload(job_payload):
         ("gets_tips", False),
         ("color", None),
         ("notes", ""),
+        ("usual_start", None),
+        ("usual_end", None),
         ("hourly_rate", None),
     ],
 )
@@ -145,3 +148,36 @@ def test_job_pay_type_choices_match_schema_check(schema_check_choices):
 
     # Assert
     assert model_choices == sql_choices
+
+
+def test_job_create_accepts_usual_hours_set_together(job_payload):
+    job_payload.update(usual_start="08:00", usual_end="16:00")
+
+    job = JobCreate(**job_payload)
+
+    assert (job.usual_start, job.usual_end) == (time(8), time(16))
+
+
+def test_job_create_accepts_overnight_usual_hours(job_payload):
+    job_payload.update(usual_start="22:00", usual_end="06:00")
+
+    assert JobCreate(**job_payload).usual_end == time(6)
+
+
+@pytest.mark.parametrize("field", ["usual_start", "usual_end"])
+def test_job_create_rejects_only_one_usual_time(job_payload, field):
+    job_payload[field] = "08:00"
+
+    with pytest.raises(ValidationError) as exc_info:
+        JobCreate(**job_payload)
+
+    assert "both be set or both be empty" in str(exc_info.value)
+
+
+def test_job_create_rejects_equal_usual_times(job_payload):
+    job_payload.update(usual_start="08:00", usual_end="08:00")
+
+    with pytest.raises(ValidationError) as exc_info:
+        JobCreate(**job_payload)
+
+    assert "must be different" in str(exc_info.value)

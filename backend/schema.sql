@@ -7,7 +7,11 @@ CREATE TABLE jobs (
     gets_tips BOOLEAN NOT NULL DEFAULT FALSE,
     color TEXT,
     notes TEXT DEFAULT '',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    usual_start TIME,
+    usual_end TIME,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT jobs_usual_hours_pair_check CHECK ((usual_start IS NULL) = (usual_end IS NULL)),
+    CONSTRAINT jobs_usual_hours_differ_check CHECK (usual_start <> usual_end)
 );
 
 

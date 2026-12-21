@@ -4,11 +4,12 @@ Each test exercises one endpoint and checks one behavior (Arrange / Act / Assert
 Data is arranged with SQL (insert_job / db), never through another endpoint.
 """
 
+from datetime import time
 from decimal import Decimal
 
 import pytest
 
-JOB_COLUMNS = "id, name, job_type, pay_type, hourly_rate, gets_tips, color, notes"
+JOB_COLUMNS = "id, name, job_type, pay_type, hourly_rate, gets_tips, color, notes, usual_start, usual_end"
 
 
 @pytest.fixture
@@ -26,12 +27,19 @@ def full_job():
         "gets_tips": True,
         "color": "#ff8800",
         "notes": "Weekends only",
+        "usual_start": "08:00:00",
+        "usual_end": "16:00:00",
     }
 
 
 def as_db_values(job):
     """Convert an API payload to the values psycopg returns (rate as Decimal)."""
-    return {**job, "hourly_rate": Decimal(job["hourly_rate"])}
+    return {
+        **job,
+        "hourly_rate": Decimal(job["hourly_rate"]),
+        "usual_start": time.fromisoformat(job["usual_start"]),
+        "usual_end": time.fromisoformat(job["usual_end"]),
+    }
 
 
 def fetch_job(db, job_id):
@@ -256,3 +264,48 @@ def test_delete_job_also_deletes_its_shifts(client, db, insert_job):
 
     # Assert
     assert count_rows(db, "shifts") == 0
+
+
+# --- usual hours --------------------------------------------------------------
+
+
+def test_create_job_without_usual_hours_stores_none(client):
+    response = client.post("/jobs", json={"name": "Momentum", "pay_type": "salary"})
+
+    assert response.status_code == 201
+    assert response.json()["usual_start"] is None
+    assert response.json()["usual_end"] is None
+
+
+def test_update_job_that_leaves_out_usual_hours_clears_them(client, db, insert_job):
+    # PUT overwrites the whole job, so the form must send the hours every time
+    job = insert_job(usual_start=time(8), usual_end=time(16))
+
+    client.put(f"/jobs/{job['id']}", json={"name": "Momentum", "pay_type": "salary"})
+
+    assert fetch_job(db, job["id"])["usual_start"] is None
+
+
+def test_update_job_with_only_a_new_name_keeps_usual_hours_when_they_are_sent_back(client, db, insert_job):
+    job = insert_job(name="Momentum", pay_type="salary", usual_start=time(8), usual_end=time(16))
+
+    response = client.put(
+        f"/jobs/{job['id']}",
+        json={"name": "Momentum Inc", "pay_type": "salary", "usual_start": "08:00:00", "usual_end": "16:00:00"},
+    )
+
+    assert response.status_code == 200
+    stored = fetch_job(db, job["id"])
+    assert (stored["name"], stored["usual_start"], stored["usual_end"]) == ("Momentum Inc", time(8), time(16))
+
+
+@pytest.mark.parametrize(
+    "hours",
+    [{"usual_start": "08:00"}, {"usual_end": "16:00"}, {"usual_start": "08:00", "usual_end": "08:00"}],
+    ids=["start only", "end only", "equal"],
+)
+def test_create_job_with_invalid_usual_hours_returns_422_and_stores_nothing(client, db, hours):
+    response = client.post("/jobs", json={"name": "Momentum", "pay_type": "salary", **hours})
+
+    assert response.status_code == 422
+    assert count_rows(db, "jobs") == 0
