@@ -1,7 +1,6 @@
 CREATE TABLE jobs (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
-    is_hustle BOOLEAN NOT NULL DEFAULT TRUE,
     pay_type TEXT NOT NULL CHECK (pay_type IN ('salary', 'hourly', 'per_gig')),
     hourly_rate DECIMAL(10,2) CHECK (hourly_rate >= 0),
     job_type TEXT DEFAULT 'other',

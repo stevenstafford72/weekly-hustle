@@ -123,3 +123,47 @@ def test_migration_003_rejects_a_negative_rate_afterwards(scratch_schema):
     except psycopg.errors.CheckViolation:
         return
     raise AssertionError("a negative hourly_rate was accepted")
+
+
+# --- 004: drop jobs.is_hustle ---------------------------------------------------
+
+MIGRATION_004 = BACKEND / "migrations" / "004_jobs_drop_is_hustle.sql"
+
+
+def make_pre_004_db(conn):
+    """schema.sql with the is_hustle column put back, as dev and prod have it today."""
+    conn.execute(SCHEMA_SQL.read_text())
+    conn.execute("ALTER TABLE jobs ADD COLUMN is_hustle BOOLEAN NOT NULL DEFAULT TRUE")
+
+
+def test_migration_004_drops_the_column_and_is_rerunnable(scratch_schema):
+    # Arrange
+    conn = scratch_schema.conn
+    make_pre_004_db(conn)
+    conn.execute("ALTER TABLE jobs DROP COLUMN is_hustle")
+    expected = schema_check.snapshot(conn, scratch_schema.name)  # = schema.sql
+    conn.execute("ALTER TABLE jobs ADD COLUMN is_hustle BOOLEAN NOT NULL DEFAULT TRUE")
+
+    # Act: run it twice
+    conn.execute(MIGRATION_004.read_text())
+    conn.execute(MIGRATION_004.read_text())
+
+    # Assert: the table matches schema.sql again
+    assert schema_check.diff(expected, schema_check.snapshot(conn, scratch_schema.name)) == []
+
+
+def test_migration_004_makes_former_main_jobs_plain_and_keeps_every_row(scratch_schema):
+    # Arrange: a main job and a side hustle, both with a color
+    conn = scratch_schema.conn
+    make_pre_004_db(conn)
+    conn.execute(
+        "INSERT INTO jobs (name, pay_type, is_hustle, color) VALUES "
+        "('Momentum', 'salary', false, '#4b4fd9'), ('Uber', 'per_gig', true, '#0e7c86')"
+    )
+
+    # Act
+    conn.execute(MIGRATION_004.read_text())
+
+    # Assert
+    rows = conn.execute("SELECT name, color FROM jobs ORDER BY id").fetchall()
+    assert rows == [{"name": "Momentum", "color": None}, {"name": "Uber", "color": "#0e7c86"}]

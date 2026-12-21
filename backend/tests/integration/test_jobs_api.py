@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import pytest
 
-JOB_COLUMNS = "id, name, is_hustle, job_type, pay_type, hourly_rate, gets_tips, color, notes"
+JOB_COLUMNS = "id, name, job_type, pay_type, hourly_rate, gets_tips, color, notes"
 
 
 @pytest.fixture
@@ -20,7 +20,6 @@ def full_job():
     """
     return {
         "name": "Night driving",
-        "is_hustle": False,
         "job_type": "driving",
         "pay_type": "per_gig",
         "hourly_rate": "18.50",

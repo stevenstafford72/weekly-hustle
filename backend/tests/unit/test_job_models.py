@@ -28,7 +28,6 @@ def test_job_create_accepts_minimal_valid_payload(job_payload):
 @pytest.mark.parametrize(
     ("field", "expected"),
     [
-        ("is_hustle", True),
         ("job_type", "other"),
         ("gets_tips", False),
         ("color", None),

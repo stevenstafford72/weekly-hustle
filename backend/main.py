@@ -41,7 +41,6 @@ DbConn = Annotated[psycopg.Connection, Depends(get_db, scope="function")]
 
 class JobCreate(BaseModel):
     name: str
-    is_hustle: bool = True
     job_type: str = 'other'
     pay_type: Literal["salary", "hourly", "per_gig"]
     hourly_rate: Decimal | None = Field(default=None, ge=0)
@@ -55,7 +54,7 @@ class Job(JobCreate):
 # Every jobs column the API returns. One list for INSERT/UPDATE RETURNING and SELECT,
 # so an endpoint can't silently drop a column. A constant, never user input, so the
 # f-strings that use it are not an injection risk.
-JOB_COLUMNS = "id, name, is_hustle, job_type, pay_type, hourly_rate, gets_tips, color, notes"
+JOB_COLUMNS = "id, name, job_type, pay_type, hourly_rate, gets_tips, color, notes"
 
 class ShiftCreate(BaseModel):
     job_id: int
@@ -97,11 +96,11 @@ def db_check(conn: DbConn):
 def create_job(job: JobCreate, conn: DbConn):
     row = conn.execute(
         f"""
-        INSERT INTO jobs (name, is_hustle, job_type, pay_type, hourly_rate, gets_tips, color, notes)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        INSERT INTO jobs (name, job_type, pay_type, hourly_rate, gets_tips, color, notes)
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
         RETURNING {JOB_COLUMNS}
         """,
-        (job.name, job.is_hustle, job.job_type, job.pay_type, job.hourly_rate, job.gets_tips, job.color, job.notes),
+        (job.name, job.job_type, job.pay_type, job.hourly_rate, job.gets_tips, job.color, job.notes),
     ).fetchone()
     return row
 
@@ -110,12 +109,12 @@ def update_job(job_id: int, job: JobCreate, conn: DbConn):
     row = conn.execute(
         f"""
         UPDATE jobs
-        SET name = %s, is_hustle = %s, job_type = %s, pay_type = %s, hourly_rate = %s,
+        SET name = %s, job_type = %s, pay_type = %s, hourly_rate = %s,
             gets_tips = %s, color = %s, notes = %s
         WHERE id = %s
         RETURNING {JOB_COLUMNS}
         """,
-        (job.name, job.is_hustle, job.job_type, job.pay_type, job.hourly_rate,
+        (job.name, job.job_type, job.pay_type, job.hourly_rate,
          job.gets_tips, job.color, job.notes, job_id),
     ).fetchone()
     if row is None:
@@ -158,9 +157,10 @@ def list_weekly_shifts(start: date, end: date, conn: DbConn):
     rows = conn.execute(
         """
         SELECT s.id,
+               s.job_id,
                j.name AS job_name,
                j.color AS job_color,
-               j.is_hustle,
+               j.pay_type,
                s.shift_date,
                s.start_time,
                s.end_time,
