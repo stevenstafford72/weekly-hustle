@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createEvent, deleteEvent, getEvents, getWeeklySummary, updateEvent } from "./api";
+import { createEvent, createJob, createShift, deleteEvent, getEvents, getWeeklySummary, updateEvent } from "./api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -77,5 +77,30 @@ describe("events", () => {
   ])("%s throws when the request fails", async (_name, call) => {
     stubFetch({ ok: false, status: 422 });
     await expect(call()).rejects.toThrow("422");
+  });
+});
+
+describe("createShift and createJob return the saved row", () => {
+  it("createShift returns the new shift, so Undo knows its id", async () => {
+    const saved = { id: 12, job_id: 1, shift_date: "2026-12-18" };
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => saved });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(createShift({ job_id: 1 })).resolves.toEqual(saved);
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/shifts$/);
+  });
+
+  it("createJob returns the new job", async () => {
+    const saved = { id: 3, name: "Valet" };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => saved }));
+
+    await expect(createJob({ name: "Valet" })).resolves.toEqual(saved);
+  });
+
+  it("both throw when the request fails", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500 }));
+
+    await expect(createShift({})).rejects.toThrow("500");
+    await expect(createJob({})).rejects.toThrow("500");
   });
 });

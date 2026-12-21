@@ -12,6 +12,7 @@ export async function createJob(job) {
     if (!response.ok) {
         throw new Error(`Request failed: ${response.status}`)
     }
+    return await response.json();
 }
 
 export async function  getJobs() {
@@ -54,7 +55,7 @@ export async function createShift(shift) {
     if (!response.ok) {
         throw new Error(`Request failed: ${response.status}`)
     }
-
+    return await response.json();
 }
 
     export async function getShifts(start, end) {

@@ -75,19 +75,25 @@ function App() {
     }, [start, end]);
 
   async function handleCreateShift(shift) {
-    await createShift(shift);
+    const saved = await createShift(shift);
     const updated = await getShifts(start, end);
     setShifts(updated);
+    return saved;
   }
   async function handleDeleteShift(shift) {
-    await deleteShift(shift);
-    const updated = await getShifts(start, end);
-    setShifts(updated);
+    try {
+      await deleteShift(shift);
+    } finally {
+      // refetch even if it was already gone, so the board matches the database
+      const updated = await getShifts(start, end);
+      setShifts(updated);
+    }
   }
   async function handleCreateJobs(job) {
-    await createJob(job);
+    const saved = await createJob(job);
     const updated = await getJobs();
     setJobs(updated);
+    return saved;
   }
   async function handleUpdateJobs(id, job){
     await updateJob(id, job);
