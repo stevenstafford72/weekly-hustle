@@ -151,6 +151,39 @@ def list_jobs(conn: DbConn):
     return rows
 
 
+class LastShift(BaseModel):
+    shift_date: date
+    start_time: time
+    end_time: time
+    planned_minutes: int
+
+
+@app.get("/jobs/{job_id}/last-shift", response_model=LastShift | None)
+def last_shift(job_id: int, before: date, conn: DbConn):
+    """The shift whose hours to suggest for `before` (the day being planned).
+
+    Latest shift of this job on the same weekday as `before`; if there is none,
+    the latest shift on any day. Only shifts before `before` count; cancelled
+    shifts and shifts without a time are skipped. null when there is no history.
+    """
+    if conn.execute("SELECT 1 FROM jobs WHERE id = %s", (job_id,)).fetchone() is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return conn.execute(
+        """
+        SELECT shift_date, start_time, end_time, planned_minutes
+        FROM shifts
+        WHERE job_id = %s
+          AND shift_date < %s::date
+          AND status <> 'cancelled'
+          AND start_time IS NOT NULL
+        ORDER BY (EXTRACT(DOW FROM shift_date) = EXTRACT(DOW FROM %s::date)) DESC,
+                 shift_date DESC, id DESC
+        LIMIT 1
+        """,
+        (job_id, before, before),
+    ).fetchone()
+
+
 @app.delete("/jobs/{job_id}", status_code=200)
 def delete_job(job_id: int, conn: DbConn):
     row = conn.execute(
