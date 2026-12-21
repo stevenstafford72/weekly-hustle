@@ -33,6 +33,7 @@ export default function WeekBoard({
   weekOf = new Date(),
   onCreateShift,
   onDeleteShift,
+  onCreateEvent,
   onDeleteEvent,
   onCreateJob,
   onDeleteJob,
@@ -40,7 +41,7 @@ export default function WeekBoard({
 }) {
   // One pop-up open at a time: the date of the lane it is open in
   const [openDay, setOpenDay] = useState(null);
-  const [toast, setToast] = useState(null); // { id, message, shiftId }
+  const [toast, setToast] = useState(null); // { id, message, kind: "shift" | "event", itemId }
 
   const monday = getWeekStart(weekOf);
   const todayStr = getToday();
@@ -177,7 +178,8 @@ export default function WeekBoard({
               onClose={() => setOpenDay(null)}
               onCreateShift={onCreateShift}
               onCreateJob={onCreateJob}
-              onAdded={({ message, shiftId }) => setToast({ id: Date.now(), message, shiftId })}
+              onCreateEvent={onCreateEvent}
+              onAdded={({ message, kind, id }) => setToast({ id: Date.now(), message, kind, itemId: id })}
             />
 
             </div>
@@ -188,7 +190,7 @@ export default function WeekBoard({
         <UndoToast
           key={toast.id}
           message={toast.message}
-          onUndo={() => onDeleteShift(toast.shiftId)}
+          onUndo={() => (toast.kind === "event" ? onDeleteEvent(toast.itemId) : onDeleteShift(toast.itemId))}
           onDismiss={() => setToast(null)}
         />
       )}

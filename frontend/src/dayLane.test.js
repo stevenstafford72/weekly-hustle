@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { HUSTLE_COLORS } from "./hustleColor";
-import { addShift, addedMessage, newJobPayload, prefillFromLast, shiftPayload, validateNewJob } from "./dayLane";
+import { addShift, addedMessage, eventPayload, newJobPayload, prefillFromLast, shiftPayload, validateEvent, validateNewJob } from "./dayLane";
 
 describe("shiftPayload", () => {
   it("puts the shift on the lane's day with the chosen hours", () => {
@@ -164,5 +164,36 @@ describe("prefillFromLast", () => {
 
   it("uses the default length when the saved length is out of range", () => {
     expect(prefillFromLast(last({ planned_minutes: 5 }), "2026-12-18").length).toBe(480);
+  });
+});
+
+describe("eventPayload", () => {
+  it("puts the event on the lane's day, with a trimmed title and a length instead of an end", () => {
+    expect(eventPayload({ title: "  Doctor appointment ", dateStr: "2026-12-18", startMin: 17 * 60 + 30, length: 60 })).toEqual({
+      title: "Doctor appointment",
+      event_date: "2026-12-18",
+      start_time: "17:30",
+      planned_minutes: 60,
+      color: null,
+      notes: "",
+    });
+  });
+
+  it("keeps an event that runs past midnight on its start day", () => {
+    const payload = eventPayload({ title: "Party", dateStr: "2026-12-18", startMin: 22 * 60, length: 240 });
+    expect(payload.event_date).toBe("2026-12-18");
+    expect(payload.planned_minutes).toBe(240);
+  });
+});
+
+describe("validateEvent", () => {
+  it("needs a name", () => {
+    expect(validateEvent({ title: "" })).toMatch(/name/);
+    expect(validateEvent({ title: "   " })).toMatch(/name/);
+  });
+
+  it("accepts 80 characters and rejects 81", () => {
+    expect(validateEvent({ title: "a".repeat(80) })).toBe("");
+    expect(validateEvent({ title: "a".repeat(81) })).toMatch(/80/);
   });
 });

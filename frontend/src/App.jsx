@@ -1,6 +1,6 @@
 import WeekBoard from "./WeekBoard";
 import { useState, useEffect, useMemo } from "react";
-import { getJobs, getShifts, getEvents, deleteEvent, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
+import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
 import { getWeekRange, toDateString } from "./week";
@@ -89,6 +89,11 @@ function App() {
       setShifts(updated);
     }
   }
+  async function handleCreateEvent(event) {
+    const saved = await createEvent(event);
+    setEvents(await getEvents(start, end));
+    return saved;
+  }
   async function handleDeleteEvent(id) {
     try {
       await deleteEvent(id);
@@ -148,6 +153,7 @@ function App() {
         jobs={jobs}
         onCreateShift={handleCreateShift}
         onDeleteShift={handleDeleteShift}
+        onCreateEvent={handleCreateEvent}
         onDeleteEvent={handleDeleteEvent}
         onCreateJob={handleCreateJobs}
         onDeleteJob={handleDeleteJobs}

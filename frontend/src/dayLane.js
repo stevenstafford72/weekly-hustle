@@ -47,6 +47,27 @@ export function newJobPayload({ name, payType, rate, jobs }) {
   };
 }
 
+// The event the API expects. event_date is the lane's day; no color means the
+// theme's amber.
+export function eventPayload({ title, dateStr, startMin, length }) {
+  return {
+    title: title.trim(),
+    event_date: dateStr,
+    start_time: toHHMM(startMin),
+    planned_minutes: length,
+    color: null,
+    notes: "",
+  };
+}
+
+// "" when the event title is fine, else a message for the user.
+export function validateEvent({ title }) {
+  const text = String(title ?? "").trim();
+  if (!text) return "Give this event a name.";
+  if (text.length > 80) return "Keep the name to 80 characters or fewer.";
+  return "";
+}
+
 // Text for the Undo toast: "Sams Club, 5:00 PM – 9:00 PM"
 export function addedMessage(jobName, startMin, length) {
   return `${jobName}, ${formatClock(startMin)} – ${formatClock(startMin + length)}`;

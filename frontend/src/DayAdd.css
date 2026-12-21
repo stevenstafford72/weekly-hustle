@@ -73,6 +73,34 @@
   font-weight: 500;
 }
 
+.day-add-choose {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.day-add-choice {
+  height: 38px;
+  border: 1px solid var(--border-hover);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.day-add-choice:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.day-add-choice:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
 .day-add-note {
   margin: 0;
   color: var(--text-muted);

@@ -2,7 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import "./AddShiftPortal.css"; // shared form look: .shift-input, .shift-label, .shift-save-btn ...
 import "./DayAdd.css";
 import { getLastShift } from "./api";
-import { NEW_JOB_PAY_TYPES, addShift, addedMessage, prefillFromLast, validateNewJob } from "./dayLane";
+import {
+  NEW_JOB_PAY_TYPES,
+  addShift,
+  addedMessage,
+  eventPayload,
+  prefillFromLast,
+  validateEvent,
+  validateNewJob,
+} from "./dayLane";
 import { sortJobs } from "./hustleColor";
 import {
   DAY,
@@ -22,7 +30,7 @@ import {
   time. The panel is mounted only while open, so it starts fresh every time.
 */
 
-export default function DayAdd({ dateStr, dayLabel, jobs, open, onOpen, onClose, onCreateShift, onCreateJob, onAdded }) {
+export default function DayAdd({ dateStr, dayLabel, jobs, open, onOpen, onClose, onCreateShift, onCreateJob, onCreateEvent, onAdded }) {
   if (!open) {
     return (
       <div className="day-add">
@@ -42,14 +50,16 @@ export default function DayAdd({ dateStr, dayLabel, jobs, open, onOpen, onClose,
         onClose={onClose}
         onCreateShift={onCreateShift}
         onCreateJob={onCreateJob}
+        onCreateEvent={onCreateEvent}
         onAdded={onAdded}
       />
     </div>
   );
 }
 
-function Panel({ dateStr, dayLabel, jobs, onClose, onCreateShift, onCreateJob, onAdded }) {
-  const [step, setStep] = useState("job"); // "job" | "newjob" | "hours"
+function Panel({ dateStr, dayLabel, jobs, onClose, onCreateShift, onCreateJob, onCreateEvent, onAdded }) {
+  const [step, setStep] = useState("choose"); // "choose" | "job" | "newjob" | "hours" | "event"
+  const [eventTitle, setEventTitle] = useState("");
   const [job, setJob] = useState(null); // a saved job, picked or created by an earlier try
   const [isNewJob, setIsNewJob] = useState(false); // where Back goes from the hours step
   const [draft, setDraft] = useState({ name: "", payType: "hourly", rate: "" });
@@ -132,6 +142,31 @@ function Panel({ dateStr, dayLabel, jobs, onClose, onCreateShift, onCreateJob, o
     setStep("hours");
   }
 
+  function chooseEvent() {
+    setError("");
+    setStartMin(DEFAULT_START);
+    setLength(60);
+    setStep("event");
+  }
+
+  async function handleSaveEvent(e) {
+    e.preventDefault();
+    const problem = validateEvent({ title: eventTitle });
+    if (problem) return setError(problem);
+
+    setSaving(true);
+    setError("");
+    try {
+      const saved = await onCreateEvent(eventPayload({ title: eventTitle, dateStr, startMin, length }));
+      onAdded({ message: addedMessage(saved.title, startMin, length), kind: "event", id: saved.id });
+      onClose();
+    } catch (err) {
+      // Name and times stay as they are, so the user can just press Save again
+      setError(err.message || "Couldn't save the event. Try again.");
+      setSaving(false);
+    }
+  }
+
   async function handleAdd() {
     setSaving(true);
     setError("");
@@ -147,7 +182,7 @@ function Panel({ dateStr, dayLabel, jobs, onClose, onCreateShift, onCreateJob, o
         onCreateShift,
         onJobCreated: setJob, // a retry after a failed shift reuses it
       });
-      onAdded({ message: addedMessage(saved.name, startMin, length), shiftId: shift.id });
+      onAdded({ message: addedMessage(saved.name, startMin, length), kind: "shift", id: shift.id });
       onClose();
     } catch (err) {
       // Hours stay as they are, so the user can just press Add again
@@ -158,7 +193,62 @@ function Panel({ dateStr, dayLabel, jobs, onClose, onCreateShift, onCreateJob, o
 
   return (
     <div className="day-add-panel" ref={panelRef} role="dialog" aria-label={`Add to ${dayLabel}`}>
-      {step === "job" && <JobStep jobs={jobs} onPick={pickJob} onNew={startNewJob} onClose={onClose} />}
+      {step === "choose" && (
+        <div className="day-add-form">
+          <p className="day-add-title">Add to {dayLabel}</p>
+          <div className="day-add-choose">
+            <button type="button" className="day-add-choice" onClick={() => setStep("job")}>
+              Shift
+            </button>
+            <button type="button" className="day-add-choice" onClick={chooseEvent}>
+              Event
+            </button>
+          </div>
+          <button type="button" className="day-add-cancel" onClick={onClose}>
+            Cancel
+          </button>
+        </div>
+      )}
+
+      {step === "job" && <JobStep jobs={jobs} onPick={pickJob} onNew={startNewJob} onBack={() => setStep("choose")} />}
+
+      {step === "event" && (
+        <form className="day-add-form" onSubmit={handleSaveEvent} noValidate>
+          <p className="day-add-title">New event</p>
+          <input
+            className="shift-input"
+            aria-label="Event name"
+            placeholder="e.g. Doctor appointment"
+            maxLength={80}
+            value={eventTitle}
+            onChange={(e) => setEventTitle(e.target.value)}
+            disabled={saving}
+          />
+          <TimeFields
+            idPrefix={`day-add-event-${dateStr}`}
+            startLabel="From"
+            endLabel="To"
+            startMin={startMin}
+            length={length}
+            onStart={setStartMin}
+            onLength={setLength}
+            disabled={saving}
+          />
+          {error && (
+            <div className="shift-form-error" role="alert">
+              {error}
+            </div>
+          )}
+          <div className="day-add-actions">
+            <button type="button" className="shift-cancel-btn" onClick={() => setStep("choose")} disabled={saving}>
+              Back
+            </button>
+            <button type="submit" className="shift-save-btn" disabled={saving}>
+              {saving ? "Saving..." : "Save"}
+            </button>
+          </div>
+        </form>
+      )}
 
       {step === "newjob" && (
         <form className="day-add-form" onSubmit={finishNewJob} noValidate>
@@ -218,49 +308,22 @@ function Panel({ dateStr, dayLabel, jobs, onClose, onCreateShift, onCreateJob, o
       {step === "hours" && (
         <div className="day-add-form">
           <p className="day-add-title">{jobName}</p>
-          <div className="day-add-field">
-            <label htmlFor={`day-add-start-${dateStr}`} className="shift-label">
-              Start
-            </label>
-            <select
-              id={`day-add-start-${dateStr}`}
-              className="shift-input"
-              value={startMin}
-              onChange={(e) => {
-                edited.current = true;
-                setStartMin(Number(e.target.value));
-              }}
-              disabled={saving}
-            >
-              {START_OPTIONS.map((m) => (
-                <option key={m} value={m}>
-                  {formatClock(m)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="day-add-field">
-            <label htmlFor={`day-add-end-${dateStr}`} className="shift-label">
-              End <span className="day-add-length">{formatLength(length)}</span>
-            </label>
-            <select
-              id={`day-add-end-${dateStr}`}
-              className="shift-input"
-              value={length}
-              onChange={(e) => {
-                edited.current = true;
-                setLength(Number(e.target.value));
-              }}
-              disabled={saving}
-            >
-              {LENGTH_OPTIONS.map((len) => (
-                <option key={len} value={len}>
-                  {formatClock(startMin + len)}
-                  {startMin + len >= DAY ? " (+1 day)" : ""}
-                </option>
-              ))}
-            </select>
-          </div>
+          <TimeFields
+            idPrefix={`day-add-${dateStr}`}
+            startLabel="Start"
+            endLabel="End"
+            startMin={startMin}
+            length={length}
+            onStart={(m) => {
+              edited.current = true;
+              setStartMin(m);
+            }}
+            onLength={(len) => {
+              edited.current = true;
+              setLength(len);
+            }}
+            disabled={saving}
+          />
           {note && <p className="day-add-note">{note}</p>}
           {error && (
             <div className="shift-form-error" role="alert">
@@ -286,7 +349,7 @@ function Panel({ dateStr, dayLabel, jobs, onClose, onCreateShift, onCreateJob, o
   );
 }
 
-function JobStep({ jobs, onPick, onNew, onClose }) {
+function JobStep({ jobs, onPick, onNew, onBack }) {
   const [name, setName] = useState("");
 
   function handleNew(e) {
@@ -327,9 +390,55 @@ function JobStep({ jobs, onPick, onNew, onClose }) {
           Add
         </button>
       </form>
-      <button type="button" className="day-add-cancel" onClick={onClose}>
-        Cancel
+      <button type="button" className="day-add-cancel" onClick={onBack}>
+        Back
       </button>
     </div>
+  );
+}
+
+// Start and end pickers shared by the shift hours step and the event step.
+// Length is the source of truth; the end time is derived from it.
+function TimeFields({ idPrefix, startLabel, endLabel, startMin, length, onStart, onLength, disabled }) {
+  return (
+    <>
+      <div className="day-add-field">
+        <label htmlFor={`${idPrefix}-start`} className="shift-label">
+          {startLabel}
+        </label>
+        <select
+          id={`${idPrefix}-start`}
+          className="shift-input"
+          value={startMin}
+          onChange={(e) => onStart(Number(e.target.value))}
+          disabled={disabled}
+        >
+          {START_OPTIONS.map((m) => (
+            <option key={m} value={m}>
+              {formatClock(m)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="day-add-field">
+        <label htmlFor={`${idPrefix}-end`} className="shift-label">
+          {endLabel} <span className="day-add-length">{formatLength(length)}</span>
+        </label>
+        <select
+          id={`${idPrefix}-end`}
+          className="shift-input"
+          value={length}
+          onChange={(e) => onLength(Number(e.target.value))}
+          disabled={disabled}
+        >
+          {LENGTH_OPTIONS.map((len) => (
+            <option key={len} value={len}>
+              {formatClock(startMin + len)}
+              {startMin + len >= DAY ? " (+1 day)" : ""}
+            </option>
+          ))}
+        </select>
+      </div>
+    </>
   );
 }

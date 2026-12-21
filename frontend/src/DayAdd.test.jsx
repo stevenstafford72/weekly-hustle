@@ -20,17 +20,15 @@ describe("DayAdd", () => {
     expect(html).not.toContain("day-add-panel");
   });
 
-  it("open: lists the jobs with salary jobs first and tagged, plus a new-job box", () => {
+  it("open: first asks Shift or Event for that day, without asking for a date", () => {
     const html = render(true);
-    expect(html).toContain("Add a shift");
-    expect(html.indexOf("Momentum")).toBeLessThan(html.indexOf("Sams Club"));
-    expect(html).toContain(">Salary<");
-    expect(html).toContain('aria-label="New job name"');
+    expect(html).toContain("Add to Friday");
+    expect(html).toContain(">Shift<");
+    expect(html).toContain(">Event<");
+    expect(html.toLowerCase()).not.toContain("date");
   });
 
-  it("open: never asks for the date and has no Event button yet", () => {
-    const html = render(true);
-    expect(html.toLowerCase()).not.toContain("date");
-    expect(html).not.toContain("Event");
+  it("does not list jobs until Shift is chosen", () => {
+    expect(render(true)).not.toContain("Sams Club");
   });
 });
