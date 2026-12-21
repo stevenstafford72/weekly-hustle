@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import "./AddShiftPortal.css"; // shared form look: .shift-input, .shift-label, .shift-save-btn ...
 import "./DayAdd.css";
-import { NEW_JOB_PAY_TYPES, addShift, addedMessage, validateNewJob } from "./dayLane";
+import { getLastShift } from "./api";
+import { NEW_JOB_PAY_TYPES, addShift, addedMessage, prefillFromLast, validateNewJob } from "./dayLane";
 import { sortJobs } from "./hustleColor";
 import {
   DAY,
@@ -55,10 +56,15 @@ function Panel({ dateStr, dayLabel, jobs, onClose, onCreateShift, onCreateJob, o
   const [startMin, setStartMin] = useState(DEFAULT_START);
   // Length is the source of truth; end time is derived (same as Add shift)
   const [length, setLength] = useState(DEFAULT_LENGTH);
+  const [note, setNote] = useState(""); // where the suggested hours came from
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   const panelRef = useRef(null);
+  // The lookup answers late; it must not overwrite hours the user already changed,
+  // or an answer for a job they have since left
+  const edited = useRef(false);
+  const lookup = useRef(0);
 
   // Focus moves into the pop-up when it opens and on every step
   useEffect(() => {
@@ -88,12 +94,31 @@ function Panel({ dateStr, dayLabel, jobs, onClose, onCreateShift, onCreateJob, o
     setJob(picked);
     setIsNewJob(false);
     setError("");
+    setNote("");
+    setStartMin(DEFAULT_START);
+    setLength(DEFAULT_LENGTH);
+    edited.current = false;
     setStep("hours");
+
+    // Suggest the hours from the last same weekday. If the lookup fails, the
+    // 9-to-5 default stays: it must never block adding a shift.
+    const mine = ++lookup.current;
+    getLastShift(picked.id, dateStr)
+      .then((last) => {
+        if (mine !== lookup.current || edited.current) return;
+        const suggestion = prefillFromLast(last, dateStr);
+        setStartMin(suggestion.startMin);
+        setLength(suggestion.length);
+        setNote(suggestion.note);
+      })
+      .catch(() => {});
   }
 
   function startNewJob(name) {
     setJob(null);
     setIsNewJob(true);
+    lookup.current++; // ignore a lookup still on its way for the job just left
+    setNote("");
     setDraft((prev) => ({ ...prev, name }));
     setError("");
     setStep("newjob");
@@ -201,7 +226,10 @@ function Panel({ dateStr, dayLabel, jobs, onClose, onCreateShift, onCreateJob, o
               id={`day-add-start-${dateStr}`}
               className="shift-input"
               value={startMin}
-              onChange={(e) => setStartMin(Number(e.target.value))}
+              onChange={(e) => {
+                edited.current = true;
+                setStartMin(Number(e.target.value));
+              }}
               disabled={saving}
             >
               {START_OPTIONS.map((m) => (
@@ -219,7 +247,10 @@ function Panel({ dateStr, dayLabel, jobs, onClose, onCreateShift, onCreateJob, o
               id={`day-add-end-${dateStr}`}
               className="shift-input"
               value={length}
-              onChange={(e) => setLength(Number(e.target.value))}
+              onChange={(e) => {
+                edited.current = true;
+                setLength(Number(e.target.value));
+              }}
               disabled={saving}
             >
               {LENGTH_OPTIONS.map((len) => (
@@ -230,6 +261,7 @@ function Panel({ dateStr, dayLabel, jobs, onClose, onCreateShift, onCreateJob, o
               ))}
             </select>
           </div>
+          {note && <p className="day-add-note">{note}</p>}
           {error && (
             <div className="shift-form-error" role="alert">
               {error}

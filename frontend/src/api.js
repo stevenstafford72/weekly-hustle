@@ -138,3 +138,15 @@ export async function deleteEvent(id) {
     }
     return await response.json();
 }
+
+// The shift whose hours to suggest when planning `before` ("YYYY-MM-DD") for a
+// job: { shift_date, start_time, end_time, planned_minutes }, or null if there
+// is no history.
+export async function getLastShift(jobId, before) {
+    const params = new URLSearchParams({ before });
+    const response = await fetch(`${API_URL}/jobs/${jobId}/last-shift?${params.toString()}`);
+    if (!response.ok) {
+        throw new Error(`Request failed: ${response.status}`)
+    }
+    return await response.json();
+}

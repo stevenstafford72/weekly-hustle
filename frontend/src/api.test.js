@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createEvent, createJob, createShift, deleteEvent, getEvents, getWeeklySummary, updateEvent } from "./api";
+import { createEvent, createJob, createShift, deleteEvent, getEvents, getLastShift, getWeeklySummary, updateEvent } from "./api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -102,5 +102,26 @@ describe("createShift and createJob return the saved row", () => {
 
     await expect(createShift({})).rejects.toThrow("500");
     await expect(createJob({})).rejects.toThrow("500");
+  });
+});
+
+describe("getLastShift", () => {
+  it("asks /jobs/{id}/last-shift for the day and returns the JSON", async () => {
+    const last = { shift_date: "2026-12-11", start_time: "17:00:00", end_time: "21:00:00", planned_minutes: 240 };
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => last });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getLastShift(4, "2026-12-18")).resolves.toEqual(last);
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/jobs\/4\/last-shift\?before=2026-12-18$/);
+  });
+
+  it("returns null when there is no history", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => null }));
+    await expect(getLastShift(4, "2026-12-18")).resolves.toBeNull();
+  });
+
+  it("throws when the request fails", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500 }));
+    await expect(getLastShift(4, "2026-12-18")).rejects.toThrow("500");
   });
 });

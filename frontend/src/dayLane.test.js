@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { HUSTLE_COLORS } from "./hustleColor";
-import { addShift, addedMessage, newJobPayload, shiftPayload, validateNewJob } from "./dayLane";
+import { addShift, addedMessage, newJobPayload, prefillFromLast, shiftPayload, validateNewJob } from "./dayLane";
 
 describe("shiftPayload", () => {
   it("puts the shift on the lane's day with the chosen hours", () => {
@@ -117,5 +117,52 @@ describe("addShift", () => {
       addShift({ ...base, draft: { name: "Valet", payType: "hourly", rate: "" }, onCreateJob, onCreateShift }),
     ).rejects.toThrow("422");
     expect(onCreateShift).not.toHaveBeenCalled();
+  });
+});
+
+describe("prefillFromLast", () => {
+  const last = (over) => ({ shift_date: "2026-12-11", start_time: "17:00:00", end_time: "21:00:00", planned_minutes: 240, ...over });
+
+  it("uses the same weekday's hours and says so", () => {
+    expect(prefillFromLast(last(), "2026-12-18")).toEqual({
+      startMin: 17 * 60,
+      length: 240,
+      note: "Same as last Friday, Dec 11",
+    });
+  });
+
+  it("names the actual weekday, whatever the lane's day is", () => {
+    expect(prefillFromLast(last({ shift_date: "2026-12-12" }), "2026-12-19").note).toBe("Same as last Saturday, Dec 12");
+  });
+
+  it("says when the hours come from a different weekday", () => {
+    const result = prefillFromLast(last({ shift_date: "2026-12-12", start_time: "10:00:00", planned_minutes: 360 }), "2026-12-18");
+    expect(result).toEqual({
+      startMin: 10 * 60,
+      length: 360,
+      note: "From your latest shift here (Sat, Dec 12)",
+    });
+  });
+
+  it("falls back to 9:00 AM to 5:00 PM with no note when there is no history", () => {
+    expect(prefillFromLast(null, "2026-12-18")).toEqual({ startMin: 540, length: 480, note: "" });
+    expect(prefillFromLast(undefined, "2026-12-18")).toEqual({ startMin: 540, length: 480, note: "" });
+  });
+
+  it("snaps odd minutes to the half hours the pickers offer", () => {
+    const result = prefillFromLast(last({ start_time: "17:10:00", planned_minutes: 235 }), "2026-12-18");
+    expect(result.startMin).toBe(17 * 60); // 17:10 rounds down to 5:00 PM
+    expect(result.length).toBe(240);
+  });
+
+  it("keeps an overnight shift's length", () => {
+    expect(prefillFromLast(last({ start_time: "22:00:00", end_time: "02:00:00" }), "2026-12-18")).toMatchObject({
+      startMin: 22 * 60,
+      length: 240,
+    });
+  });
+
+  it("uses the default length when the saved length is out of range", () => {
+    expect(prefillFromLast(last({ planned_minutes: 5 }), "2026-12-18").length).toBe(480);
   });
 });

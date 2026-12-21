@@ -3,7 +3,7 @@
 // dayLane.test.js without a browser.
 
 import { defaultColorFor } from "./hustleColor";
-import { formatClock, toHHMM } from "./timePicker";
+import { DEFAULT_LENGTH, DEFAULT_START, LENGTH_OPTIONS, STEP, formatClock, toHHMM } from "./timePicker";
 
 export const NEW_JOB_PAY_TYPES = [
   { value: "hourly", label: "Hourly", suffix: "/hr", placeholder: "18.00", rateLabel: "Hourly rate" },
@@ -66,4 +66,44 @@ export async function addShift({ existingJob, draft, jobs, dateStr, startMin, le
   }
   const shift = await onCreateShift(shiftPayload({ jobId: job.id, dateStr, startMin, length }));
   return { job, shift };
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function parseDate(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+// "17:00:00" -> 1020 minutes since midnight
+function toMinutes(time) {
+  const [h, m] = time.slice(0, 5).split(":").map(Number);
+  return h * 60 + m;
+}
+
+// Round to the half-hour steps the pickers offer, so the selects always show it
+function snap(minutes) {
+  return Math.round(minutes / STEP) * STEP;
+}
+
+// Hours and a note for the pop-up from GET /jobs/{id}/last-shift.
+// - same weekday as the day being planned: "Same as last Friday, Dec 11"
+// - another weekday: says so, so the user knows it is a guess
+// - no history: 9:00 AM to 5:00 PM and no note
+export function prefillFromLast(last, dateStr) {
+  if (!last?.start_time) return { startMin: DEFAULT_START, length: DEFAULT_LENGTH, note: "" };
+
+  const startMin = snap(toMinutes(last.start_time)) % (24 * 60);
+  const raw = Number(last.planned_minutes);
+  const length = LENGTH_OPTIONS.includes(snap(raw)) ? snap(raw) : DEFAULT_LENGTH;
+
+  const then = parseDate(last.shift_date);
+  const when = `${MONTHS[then.getMonth()]} ${then.getDate()}`;
+  const sameWeekday = then.getDay() === parseDate(dateStr).getDay();
+  const note = sameWeekday
+    ? `Same as last ${WEEKDAYS[then.getDay()]}, ${when}`
+    : `From your latest shift here (${WEEKDAYS[then.getDay()].slice(0, 3)}, ${when})`;
+
+  return { startMin, length, note };
 }
