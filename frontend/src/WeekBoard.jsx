@@ -24,6 +24,7 @@ function getToday() {
 
 export default function WeekBoard({
   shifts = [],
+  events = [],
   jobs = [],
   weekOf = new Date(),
   onCreateShift,
@@ -49,6 +50,9 @@ export default function WeekBoard({
         )
       );
 
+    // Blocked time for this day; drawn on the board in #79
+    const dayEvents = events.filter((e) => e.event_date === dateStr);
+
     const totalMinutes = dayShifts.reduce(
       (sum, s) => sum + Number(s.planned_minutes || 0),
       0
@@ -67,6 +71,7 @@ export default function WeekBoard({
       date: d,
       dateStr,
       shifts: dayShifts,
+      events: dayEvents,
       totalMinutes,
       totalPay,
     };

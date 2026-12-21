@@ -1,6 +1,6 @@
 import WeekBoard from "./WeekBoard";
 import { useState, useEffect, useMemo } from "react";
-import { getJobs, getShifts, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
+import { getJobs, getShifts, getEvents, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
 import { getWeekRange, toDateString } from "./week";
@@ -34,6 +34,9 @@ function formatWeekRange(start, end) {
 function App() {
   const [shifts, setShifts] = useState([]);
   const [jobs, setJobs] = useState([]);
+  // Blocked time for the shown week. Only the board uses it: the reports
+  // get shifts only, so events never change money or work hours.
+  const [events, setEvents] = useState([]);
   const [weekRange, setWeekRange] = useState(getWeekRange());
   // start date of the week whose shifts are in `shifts`; differs while loading
   const [loadedStart, setLoadedStart] = useState(null);
@@ -65,6 +68,10 @@ function App() {
       getShifts(start, end)
         .then(setShifts)
         .finally(() => setLoadedStart(start));
+      // Events load on their own, so a failure here can't hide the shifts
+      getEvents(start, end)
+        .then(setEvents)
+        .catch(() => setEvents([]));
     }, [start, end]);
 
   async function handleCreateShift(shift) {
@@ -123,6 +130,7 @@ function App() {
       <WeekBoard
         weekOf={new Date(weekRange.start + "T00:00:00")}
         shifts={shifts}
+        events={events}
         jobs={jobs}
         onCreateShift={handleCreateShift}
         onDeleteShift={handleDeleteShift}

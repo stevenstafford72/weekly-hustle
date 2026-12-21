@@ -92,3 +92,48 @@ export async function getWeeklySummary(start, end) {
     }
     return await response.json();
 }
+
+// Events: blocked time with a title, date, start time and length (no money).
+export async function getEvents(start, end) {
+    if (!start || !end) {
+        throw new Error("Start and end dates are required");
+    }
+    const params = new URLSearchParams({ start, end });
+    const response = await fetch(`${API_URL}/events?${params.toString()}`);
+    if (!response.ok) {
+        throw new Error(`Request failed: ${response.status}`)
+    }
+    return await response.json();
+}
+
+export async function createEvent(event) {
+    const response = await fetch(`${API_URL}/events`, {
+        method: 'POST',
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(event)
+    });
+    if (!response.ok) {
+        throw new Error(`Request failed: ${response.status}`)
+    }
+    return await response.json();
+}
+
+export async function updateEvent(id, event) {
+    const response = await fetch(`${API_URL}/events/${id}`, {
+        method: 'PUT',
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(event)
+    });
+    if (!response.ok) {
+        throw new Error(`Request failed: ${response.status}`)
+    }
+    return await response.json();
+}
+
+export async function deleteEvent(id) {
+    const response = await fetch(`${API_URL}/events/${id}`, { method: 'DELETE' });
+    if (!response.ok) {
+        throw new Error(`Request failed: ${response.status}`)
+    }
+    return await response.json();
+}
