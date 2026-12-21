@@ -26,3 +26,16 @@ CREATE TABLE shifts (
     CHECK ((start_time IS NULL) = (end_time IS NULL))
 );
 
+
+CREATE TABLE events (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL CHECK (length(btrim(title)) > 0),
+    event_date DATE NOT NULL,
+    start_time TIME NOT NULL,
+    planned_minutes INT NOT NULL CHECK (planned_minutes > 0),
+    color TEXT,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX events_event_date_idx ON events (event_date);

@@ -37,3 +37,4 @@ Run it after every migration and before a release.
 | 002 | `002_shifts_job_fk_cascade.sql` | Recreates the `shifts.job_id` foreign key with `ON DELETE CASCADE` if it lacks it | 2026-12-16 (already matched; drift check clean, no change needed) | 2026-12-16 (drift check clean) | #40 |
 | 003 | `003_jobs_hourly_rate_constraints.sql` | `jobs.hourly_rate` becomes `NUMERIC(10,2)` and gets `CHECK (hourly_rate >= 0)` | 2026-12-16 (already matched; drift check clean, no change needed) | 2026-12-16 (drift check clean) | #47 |
 | 004 | `004_jobs_drop_is_hustle.sql` | Drops `jobs.is_hustle` (salary is `pay_type = 'salary'`); former main jobs get `color = NULL` (Plain) | 2026-12-21 (drift check clean) | pending | #57 |
+| 005 | `005_create_events.sql` | Creates the `events` table (blocked time: title, date, start time, length, color, notes) and an index on `event_date` | pending | pending | #76 |

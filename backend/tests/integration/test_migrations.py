@@ -2,6 +2,9 @@
 
 from pathlib import Path
 
+import psycopg
+import pytest
+
 MIGRATION = Path(__file__).resolve().parents[2] / "migrations" / "001_add_job_details.sql"
 
 OLD_JOBS_TABLE = """
@@ -167,3 +170,54 @@ def test_migration_004_makes_former_main_jobs_plain_and_keeps_every_row(scratch_
     # Assert
     rows = conn.execute("SELECT name, color FROM jobs ORDER BY id").fetchall()
     assert rows == [{"name": "Momentum", "color": None}, {"name": "Uber", "color": "#0e7c86"}]
+
+
+# --- 005: events table ----------------------------------------------------------
+
+MIGRATION_005 = BACKEND / "migrations" / "005_create_events.sql"
+
+
+def test_migration_005_builds_the_table_schema_sql_describes_and_is_rerunnable(scratch_schema):
+    # Arrange: the expected shape, from schema.sql
+    conn = scratch_schema.conn
+    conn.execute(SCHEMA_SQL.read_text())
+    expected = schema_check.snapshot(conn, scratch_schema.name)
+    conn.execute("DROP TABLE events")
+
+    # Act: run it twice
+    conn.execute(MIGRATION_005.read_text())
+    conn.execute(MIGRATION_005.read_text())
+
+    # Assert
+    assert schema_check.diff(expected, schema_check.snapshot(conn, scratch_schema.name)) == []
+
+
+def test_migration_005_keeps_existing_jobs_and_shifts(scratch_schema):
+    # Arrange: the database as it is before 005
+    conn = scratch_schema.conn
+    conn.execute(SCHEMA_SQL.read_text())
+    conn.execute("DROP TABLE events")
+    job_id = conn.execute("INSERT INTO jobs (name, pay_type) VALUES ('Valet', 'hourly') RETURNING id").fetchone()["id"]
+    conn.execute("INSERT INTO shifts (job_id, shift_date, planned_minutes) VALUES (%s, '2026-12-14', 60)", (job_id,))
+
+    # Act
+    conn.execute(MIGRATION_005.read_text())
+
+    # Assert
+    assert conn.execute("SELECT count(*) AS n FROM jobs").fetchone()["n"] == 1
+    assert conn.execute("SELECT count(*) AS n FROM shifts").fetchone()["n"] == 1
+
+
+@pytest.mark.parametrize(
+    "values",
+    ["('   ', '2026-12-15', '18:00', 60)", "('Study', '2026-12-15', '18:00', 0)", "('Study', '2026-12-15', NULL, 60)"],
+    ids=["blank title", "zero minutes", "no start time"],
+)
+def test_events_table_rejects_invalid_rows(scratch_schema, values):
+    # Arrange
+    conn = scratch_schema.conn
+    conn.execute(SCHEMA_SQL.read_text())
+
+    # Act / Assert
+    with pytest.raises(psycopg.errors.IntegrityError):
+        conn.execute(f"INSERT INTO events (title, event_date, start_time, planned_minutes) VALUES {values}")

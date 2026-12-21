@@ -72,7 +72,7 @@ def clean_tables(_schema, test_db_url):
     their own connections and commit. RESTART IDENTITY makes ids start at 1.
     """
     with psycopg.connect(test_db_url, autocommit=True) as conn:
-        conn.execute("TRUNCATE jobs, shifts RESTART IDENTITY CASCADE")
+        conn.execute("TRUNCATE jobs, shifts, events RESTART IDENTITY CASCADE")
 
 
 @pytest.fixture
