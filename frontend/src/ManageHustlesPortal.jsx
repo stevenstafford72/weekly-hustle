@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import "./AddShiftPortal.css"; // shared modal look: .shift-modal, .shift-input, .shift-chip, buttons
 import "./ManageHustlesPortal.css";
-import { DEFAULT_HUSTLE_COLOR, HUSTLE_COLORS, nextFreeColor } from "./hustleColor";
+import { HUSTLE_COLORS, defaultColorFor, sortJobs } from "./hustleColor";
 
 export default function ManageHustlesPortal({
   jobs = [],
@@ -17,8 +17,7 @@ export default function ManageHustlesPortal({
 
   const isNew = editing === "new";
   const editingJob = editing && !isNew ? jobs.find((j) => j.id === editing) : null;
-  const sideHustles = jobs.filter((j) => j.is_hustle);
-  const mainJobs = jobs.filter((j) => !j.is_hustle);
+  const sortedJobs = sortJobs(jobs);
 
   function openForm(id) {
     setError("");
@@ -116,7 +115,8 @@ export default function ManageHustlesPortal({
         {inForm ? (
           <JobForm
             key={editing}
-            initial={editingJob ?? { ...EMPTY_JOB, color: nextFreeColor(jobs) }}
+            initial={editingJob ?? { ...EMPTY_JOB, color: defaultColorFor(EMPTY_JOB.pay_type, jobs) }}
+            jobs={jobs}
             isNew={isNew}
             busy={busy}
             error={error}
@@ -132,14 +132,7 @@ export default function ManageHustlesPortal({
                 <p>Add the jobs you pick up shifts for and they'll show up in Add shift.</p>
               </div>
             ) : (
-              <>
-                <JobGroup title="Side hustles" jobs={sideHustles} onPick={openForm} />
-                <JobGroup
-                  title={mainJobs.length > 1 ? "Main jobs" : "Main job"}
-                  jobs={mainJobs}
-                  onPick={openForm}
-                />
-              </>
+              <JobList jobs={sortedJobs} onPick={openForm} />
             )}
 
             <button type="button" className="hm-add-btn" onClick={() => openForm("new")}>
@@ -154,24 +147,22 @@ export default function ManageHustlesPortal({
 
 /* ---------- list ---------- */
 
-function JobGroup({ title, jobs, onPick }) {
-  if (jobs.length === 0) return null;
-
+function JobList({ jobs, onPick }) {
   return (
     <section className="hm-group">
-      <h3 className="hm-group-title">{title}</h3>
       <ul className="hm-list">
         {jobs.map((job) => (
           <li key={job.id}>
             <button type="button" className="hm-row" onClick={() => onPick(job.id)}>
               <span
                 className="hm-dot"
-                style={{ "--dot": job.is_hustle ? job.color || DEFAULT_HUSTLE_COLOR : "var(--text-faint)" }}
+                style={{ "--dot": job.color || "var(--text-faint)" }}
                 aria-hidden="true"
               />
               <span className="hm-row-text">
                 <span className="hm-row-name">{job.name}</span>
               </span>
+              {job.pay_type === "salary" && <span className="hm-pill">Salary</span>}
               <span className="hm-row-chevron" aria-hidden="true">
                 ›
               </span>
@@ -204,13 +195,14 @@ function Segmented({ labelledBy, options, value, onChange }) {
   );
 }
 
-function JobForm({ initial, isNew, busy, error, onSave, onDelete, onCancel }) {
+function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel }) {
   const [form, setForm] = useState(() => ({
     ...EMPTY_JOB,
     ...initial,
     hourly_rate: initial.hourly_rate ?? "",
     notes: initial.notes ?? "",
   }));
+  const [colorChosen, setColorChosen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [localError, setLocalError] = useState("");
 
@@ -219,6 +211,20 @@ function JobForm({ initial, isNew, busy, error, onSave, onDelete, onCancel }) {
 
   function set(field, value) {
     setForm((prev) => ({ ...prev, [field]: value }));
+  }
+
+  // A new job's color follows its pay type (salary = Plain) until the user picks one
+  function setPayType(value) {
+    setForm((prev) => ({
+      ...prev,
+      pay_type: value,
+      color: isNew && !colorChosen ? defaultColorFor(value, jobs) : prev.color,
+    }));
+  }
+
+  function chooseColor(value) {
+    setColorChosen(true);
+    set("color", value);
   }
 
   function handleSubmit(e) {
@@ -242,11 +248,10 @@ function JobForm({ initial, isNew, busy, error, onSave, onDelete, onCancel }) {
 
     onSave({
       name,
-      is_hustle: form.is_hustle,
       job_type: form.job_type,
       pay_type: form.pay_type,
       hourly_rate: rate,
-      gets_tips: form.pay_type === "salary" ? false : form.gets_tips,
+      gets_tips: form.gets_tips, // no field for it yet; keep what is saved
       color: form.color,
       notes: form.notes.trim(),
     });
@@ -270,46 +275,33 @@ function JobForm({ initial, isNew, busy, error, onSave, onDelete, onCancel }) {
       </div>
 
       <div className="shift-field">
-        <span className="shift-label" id="hm-kind-label">
-          Counts as
+        <span className="shift-label" id="hm-color-label">
+          Color
         </span>
-        <Segmented
-          labelledBy="hm-kind-label"
-          value={form.is_hustle}
-          onChange={(v) => set("is_hustle", v)}
-          options={[
-            { value: true, label: "Side hustle" },
-            { value: false, label: "Main job" },
-          ]}
-        />
-        {!form.is_hustle && (
-          <p className="hm-hint">
-            Main jobs get a quiet card on your week, so the side hustles stand out.
-          </p>
-        )}
-      </div>
-
-      {form.is_hustle && (
-        <div className="shift-field">
-          <span className="shift-label" id="hm-color-label">
-            Color
-          </span>
-          <div className="hm-swatches" role="radiogroup" aria-labelledby="hm-color-label">
-            {HUSTLE_COLORS.map((c) => (
-              <button
-                key={c.value}
-                type="button"
-                role="radio"
-                aria-checked={form.color === c.value}
-                aria-label={c.name}
-                className={`hm-swatch${form.color === c.value ? " is-active" : ""}`}
-                style={{ "--swatch": c.value }}
-                onClick={() => set("color", c.value)}
-              />
-            ))}
-          </div>
+        <div className="hm-swatches" role="radiogroup" aria-labelledby="hm-color-label">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!form.color}
+            aria-label="Plain"
+            title="Plain"
+            className={`hm-swatch hm-swatch--plain${!form.color ? " is-active" : ""}`}
+            onClick={() => chooseColor(null)}
+          />
+          {HUSTLE_COLORS.map((c) => (
+            <button
+              key={c.value}
+              type="button"
+              role="radio"
+              aria-checked={form.color === c.value}
+              aria-label={c.name}
+              className={`hm-swatch${form.color === c.value ? " is-active" : ""}`}
+              style={{ "--swatch": c.value }}
+              onClick={() => chooseColor(c.value)}
+            />
+          ))}
         </div>
-      )}
+      </div>
 
       <div className="shift-field">
         <label htmlFor="hm-type" className="shift-label">
@@ -336,7 +328,7 @@ function JobForm({ initial, isNew, busy, error, onSave, onDelete, onCancel }) {
         <Segmented
           labelledBy="hm-pay-label"
           value={form.pay_type}
-          onChange={(v) => set("pay_type", v)}
+          onChange={setPayType}
           options={PAY_TYPES.map((p) => ({ value: p.value, label: p.label }))}
         />
 
@@ -359,18 +351,8 @@ function JobForm({ initial, isNew, busy, error, onSave, onDelete, onCancel }) {
               {pay.suffix}
             </span>
           </label>
-
-          {form.pay_type !== "salary" && (
-            <label className="hm-check">
-              <input
-                type="checkbox"
-                checked={form.gets_tips}
-                onChange={(e) => set("gets_tips", e.target.checked)}
-              />
-              Gets tips
-            </label>
-          )}
         </div>
+        <p className="hm-hint">{pay.hint}</p>
       </div>
 
       <div className="shift-field">
@@ -448,16 +430,24 @@ const JOB_TYPES = [
 ];
 
 const PAY_TYPES = [
-  { value: "hourly", label: "Hourly", suffix: "/hr", rateLabel: "Hourly rate", placeholder: "18.00" },
-  { value: "per_gig", label: "Per gig", suffix: "/gig", rateLabel: "Average pay per gig", placeholder: "8.00" },
-  { value: "salary", label: "Salary", suffix: "/yr", rateLabel: "Yearly salary", placeholder: "55000" },
+  {
+    value: "hourly", label: "Hourly", suffix: "/hr", rateLabel: "Hourly rate", placeholder: "18.00",
+    hint: "Shifts are estimated as hours × your rate.",
+  },
+  {
+    value: "per_gig", label: "Per gig", suffix: "/hr", rateLabel: "Minimum hourly", placeholder: "15.00",
+    hint: "Pay changes from shift to shift? Enter the least you usually make per hour. We use it to estimate your week, so it's a safe floor. When you make more, log the real amount.",
+  },
+  {
+    value: "salary", label: "Salary", suffix: "/yr", rateLabel: "Yearly salary", placeholder: "55000",
+    hint: "Salary jobs are tagged and listed first because they run on a set schedule and a set amount.",
+  },
 ];
 
 // Shape every job follows (matches what the form sends to the API).
-// color is saved per job; only side hustles use it (main jobs get the quiet card).
+// color is saved per job; null = Plain (the quiet black/white card).
 const EMPTY_JOB = {
   name: "",
-  is_hustle: true, // false = main job (quiet card on the week board)
   job_type: "delivery",
   pay_type: "hourly",
   hourly_rate: null,
