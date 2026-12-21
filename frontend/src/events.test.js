@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayItems, eventEnd } from "./events";
+import { dayItems, eventCardVars, eventEnd } from "./events";
 
 describe("eventEnd", () => {
   it("adds the length to the start time", () => {
@@ -40,5 +40,18 @@ describe("dayItems", () => {
 
   it("works when there are no events", () => {
     expect(ids(dayItems(shifts, [], "2026-12-16"))).toEqual(["shift3"]);
+  });
+});
+
+describe("eventCardVars", () => {
+  it("is nothing without a saved color, so the theme's amber is used", () => {
+    expect(eventCardVars(null)).toBeUndefined();
+    expect(eventCardVars(undefined)).toBeUndefined();
+    expect(eventCardVars("amber")).toBeUndefined();
+  });
+
+  it("fills the card with a saved color and picks readable text", () => {
+    expect(eventCardVars("#f2a93b")).toEqual({ "--event-fill": "#f2a93b", "--event-ink": "#1a1305" });
+    expect(eventCardVars("#2f64b8")).toEqual({ "--event-fill": "#2f64b8", "--event-ink": "#ffffff" });
   });
 });

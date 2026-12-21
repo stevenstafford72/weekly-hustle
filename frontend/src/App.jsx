@@ -1,6 +1,6 @@
 import WeekBoard from "./WeekBoard";
 import { useState, useEffect, useMemo } from "react";
-import { getJobs, getShifts, getEvents, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
+import { getJobs, getShifts, getEvents, deleteEvent, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
 import { getWeekRange, toDateString } from "./week";
@@ -89,6 +89,14 @@ function App() {
       setShifts(updated);
     }
   }
+  async function handleDeleteEvent(id) {
+    try {
+      await deleteEvent(id);
+    } finally {
+      // refetch even if it was already gone, so the board matches the database
+      setEvents(await getEvents(start, end));
+    }
+  }
   async function handleCreateJobs(job) {
     const saved = await createJob(job);
     const updated = await getJobs();
@@ -140,6 +148,7 @@ function App() {
         jobs={jobs}
         onCreateShift={handleCreateShift}
         onDeleteShift={handleDeleteShift}
+        onDeleteEvent={handleDeleteEvent}
         onCreateJob={handleCreateJobs}
         onDeleteJob={handleDeleteJobs}
         onUpdateJob={handleUpdateJobs}

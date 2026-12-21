@@ -42,6 +42,11 @@
   /* 95% white keeps 4.5:1 on every palette color; 85% fails on teal/forest/rust */
   --hustle-ink-muted: rgba(255, 255, 255, 0.95);
 
+  /* Event cards: solid amber with dark text (an event's own color overrides --event-fill) */
+  --event-fill: #f2a93b;
+  --event-ink: #1a1305;
+  --event-ink-muted: rgba(26, 19, 5, 0.8);
+
   /* Time report slices (work uses --accent, the same purple as the ring) */
   --time-free: #4fd1a1;
   --time-sleep: #5c606b;
@@ -87,6 +92,10 @@
   --card-quiet-border: #dfe2e8;
   --card-quiet-text: #15161a;
   --card-quiet-muted: #5f6675;
+
+  --event-fill: #f2a93b;
+  --event-ink: #1a1305;
+  --event-ink-muted: rgba(26, 19, 5, 0.8);
 
   /* darker than dark mode so text and slices read on white */
   --time-free: #0b7a56;

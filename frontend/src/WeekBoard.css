@@ -85,7 +85,8 @@
 
 /* Two looks, picked by cardKind() in hustleColor.js:
    card--plain  = quiet black/white card for a job with no color
-   card--hustle = filled with the job's color */
+   card--hustle = filled with the job's color
+   card--event  = blocked time: solid amber, dark text, no money */
 .card {
   background: var(--card-bg);
   color: var(--card-fg);
@@ -102,6 +103,13 @@
   --card-fg: var(--card-quiet-text);
   --card-muted: var(--card-quiet-muted);
   --card-border: var(--card-quiet-border);
+}
+
+.card--event {
+  --card-bg: var(--event-fill);
+  --card-fg: var(--event-ink);
+  --card-muted: var(--event-ink-muted);
+  --card-border: transparent;
 }
 
 .card--hustle {

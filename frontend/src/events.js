@@ -31,3 +31,15 @@ export function dayItems(shifts, events, dateStr) {
     return a.kind === b.kind ? 0 : a.kind === "shift" ? -1 : 1;
   });
 }
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+// Inline style for an event card. No saved color = solid amber from the theme
+// (--event-fill / --event-ink in index.css). A saved color (set by the color
+// picker coming later) fills the card, with dark or white text by brightness.
+export function eventCardVars(color) {
+  if (typeof color !== "string" || !HEX.test(color)) return undefined;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  const bright = (r * 299 + g * 587 + b * 114) / 1000 > 150;
+  return { "--event-fill": color, "--event-ink": bright ? "#1a1305" : "#ffffff" };
+}

@@ -6,6 +6,7 @@ import UndoToast from "./UndoToast";
 import HustleActions from "./HustleActions";
 import { cardKind, hustleCardVars } from "./hustleColor";
 import { DAY_NAMES, getWeekStart, toDateString } from "./week";
+import { dayItems, eventCardVars, eventEnd } from "./events";
 
 // Helper Function to format a time string (HH:MM) into a 12-hour format with am/pm
 function formatTime(t) {
@@ -32,6 +33,7 @@ export default function WeekBoard({
   weekOf = new Date(),
   onCreateShift,
   onDeleteShift,
+  onDeleteEvent,
   onCreateJob,
   onDeleteJob,
   onUpdateJob
@@ -57,8 +59,8 @@ export default function WeekBoard({
         )
       );
 
-    // Blocked time for this day; drawn on the board in #79
-    const dayEvents = events.filter((e) => e.event_date === dateStr);
+    // Shifts and events in one lane, earliest first. Only shifts feed the totals below.
+    const items = dayItems(dayShifts, events, dateStr);
 
     const totalMinutes = dayShifts.reduce(
       (sum, s) => sum + Number(s.planned_minutes || 0),
@@ -78,7 +80,7 @@ export default function WeekBoard({
       date: d,
       dateStr,
       shifts: dayShifts,
-      events: dayEvents,
+      items,
       totalMinutes,
       totalPay,
       label: d.toLocaleDateString(undefined, { weekday: "long" }),
@@ -111,12 +113,34 @@ export default function WeekBoard({
             </div>
 
             <div className="cards">
-              {weekOf.shifts.map((s) => {
+              {weekOf.items.map(({ kind, item: s }) => {
+                if (kind === "event") {
+                  return (
+                    <div className="card card--event" style={eventCardVars(s.color)} key={`event-${s.id}`}>
+                      <button
+                        className="card-delete"
+                        aria-label={`Delete ${s.title}`}
+                        onClick={() => onDeleteEvent(s.id)}
+                      >
+                        x
+                      </button>
+
+                      <div className="card-top">
+                        <div className="card-time">
+                          {`${formatTime(s.start_time)} - ${formatTime(eventEnd(s))}`}
+                        </div>
+                      </div>
+
+                      <div className="card-job">{s.title}</div>
+                    </div>
+                  );
+                }
+
                 return (
                   <div
                     className={`card card--${cardKind(s)}`}
                     style={cardKind(s) === "hustle" ? hustleCardVars(s.job_color) : undefined}
-                    key={s.id}
+                    key={`shift-${s.id}`}
                   >
                     <button className="card-delete" onClick={() => onDeleteShift(s.id)}>
                       x
