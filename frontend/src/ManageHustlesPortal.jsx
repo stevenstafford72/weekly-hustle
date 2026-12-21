@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import "./AddShiftPortal.css"; // shared modal look: .shift-modal, .shift-input, .shift-chip, buttons
 import "./ManageHustlesPortal.css";
 import { HUSTLE_COLORS, defaultColorFor, sortJobs } from "./hustleColor";
+import { START_OPTIONS, formatClock } from "./timePicker";
+import { timeToMinutes, usualHoursPayload, validateUsualHours } from "./usualHours";
 
 export default function ManageHustlesPortal({
   jobs = [],
@@ -201,6 +203,9 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
     ...initial,
     hourly_rate: initial.hourly_rate ?? "",
     notes: initial.notes ?? "",
+    // minutes since midnight, or "" for Not set
+    usual_start: timeToMinutes(initial.usual_start) ?? "",
+    usual_end: timeToMinutes(initial.usual_end) ?? "",
   }));
   const [colorChosen, setColorChosen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -246,7 +251,14 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
       }
     }
 
+    const usualProblem = validateUsualHours(form.usual_start, form.usual_end);
+    if (usualProblem) {
+      setLocalError(usualProblem);
+      return;
+    }
+
     onSave({
+      ...usualHoursPayload(form.usual_start, form.usual_end), // PUT overwrites the whole job
       name,
       job_type: form.job_type,
       pay_type: form.pay_type,
@@ -353,6 +365,27 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
           </label>
         </div>
         <p className="hm-hint">{pay.hint}</p>
+
+        {form.pay_type === "salary" && (
+          <div className="hm-usual">
+            <div className="hm-usual-field">
+              <label htmlFor="hm-usual-start" className="shift-label">
+                Usual start
+              </label>
+              <UsualSelect id="hm-usual-start" value={form.usual_start} onChange={(v) => set("usual_start", v)} />
+            </div>
+            <div className="hm-usual-field">
+              <label htmlFor="hm-usual-end" className="shift-label">
+                Usual end
+              </label>
+              <UsualSelect id="hm-usual-end" value={form.usual_end} onChange={(v) => set("usual_end", v)} />
+            </div>
+            <p className="hm-hint hm-usual-hint">
+              One tap on this job in a day's + adds a shift with these hours. Changing them only affects
+              shifts you add afterwards.
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="shift-field">
@@ -418,6 +451,24 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
     </form>
   );
 }
+function UsualSelect({ id, value, onChange }) {
+  return (
+    <select
+      id={id}
+      className="shift-input"
+      value={value}
+      onChange={(e) => onChange(e.target.value === "" ? "" : Number(e.target.value))}
+    >
+      <option value="">Not set</option>
+      {START_OPTIONS.map((m) => (
+        <option key={m} value={m}>
+          {formatClock(m)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 const JOB_TYPES = [
   { value: "delivery", label: "Delivery" },
   { value: "rideshare", label: "Rideshare" },
@@ -454,5 +505,7 @@ const EMPTY_JOB = {
   gets_tips: false,
   color: null,
   notes: "",
+  usual_start: null,
+  usual_end: null,
 };
 

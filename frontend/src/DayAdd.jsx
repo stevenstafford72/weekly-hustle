@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import "./AddShiftPortal.css"; // shared form look: .shift-input, .shift-label, .shift-save-btn ...
 import "./DayAdd.css";
 import { getLastShift } from "./api";
+import { oneTapHours } from "./usualHours";
 import {
   NEW_JOB_PAY_TYPES,
   addShift,
@@ -101,6 +102,22 @@ function Panel({ dateStr, dayLabel, jobs, onClose, onCreateShift, onCreateJob, o
   const jobName = job?.name ?? draft.name.trim();
 
   function pickJob(picked) {
+    // A salary job with usual hours: one tap adds the shift. The hours come
+    // from the job, never from the last-shift lookup.
+    const usual = oneTapHours(picked);
+    if (usual) {
+      setJob(picked);
+      setIsNewJob(false);
+      setError("");
+      setNote("Usual hours");
+      setStartMin(usual.startMin);
+      setLength(usual.length);
+      edited.current = true;
+      setStep("hours"); // shown while saving; on a failure the hours are right there to retry
+      handleAdd({ job: picked, startMin: usual.startMin, length: usual.length });
+      return;
+    }
+
     setJob(picked);
     setIsNewJob(false);
     setError("");
@@ -167,22 +184,25 @@ function Panel({ dateStr, dayLabel, jobs, onClose, onCreateShift, onCreateJob, o
     }
   }
 
-  async function handleAdd() {
+  async function handleAdd(override = {}) {
+    const useJob = override.job ?? job;
+    const useStart = override.startMin ?? startMin;
+    const useLength = override.length ?? length;
     setSaving(true);
     setError("");
     try {
       const { job: saved, shift } = await addShift({
-        existingJob: job,
+        existingJob: useJob,
         draft,
         jobs,
         dateStr,
-        startMin,
-        length,
+        startMin: useStart,
+        length: useLength,
         onCreateJob,
         onCreateShift,
         onJobCreated: setJob, // a retry after a failed shift reuses it
       });
-      onAdded({ message: addedMessage(saved.name, startMin, length), kind: "shift", id: shift.id });
+      onAdded({ message: addedMessage(saved.name, useStart, useLength), kind: "shift", id: shift.id });
       onClose();
     } catch (err) {
       // Hours stay as they are, so the user can just press Add again
@@ -339,7 +359,7 @@ function Panel({ dateStr, dayLabel, jobs, onClose, onCreateShift, onCreateJob, o
             >
               Back
             </button>
-            <button type="button" className="shift-save-btn" onClick={handleAdd} disabled={saving}>
+            <button type="button" className="shift-save-btn" onClick={() => handleAdd()} disabled={saving}>
               {saving ? "Adding..." : "Add"}
             </button>
           </div>
