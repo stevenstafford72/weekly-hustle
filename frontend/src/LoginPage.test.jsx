@@ -6,15 +6,13 @@ vi.mock("./supabase", () => ({ supabase: null, signOut: vi.fn() }));
 
 import LoginPage from "./LoginPage";
 
-// ThemeToggle reads the theme from <html> while rendering; tests run without a DOM.
-vi.stubGlobal("document", { documentElement: { dataset: { theme: "dark" } } });
-
 describe("LoginPage", () => {
   const html = renderToStaticMarkup(<LoginPage />);
 
-  it("greets with the logo and one line of explanation", () => {
+  it("shows the logo with the app name, then a greeting and one line of explanation", () => {
+    expect(html).toContain("logo-img--on-light");
+    expect(html).toContain('<p class="login-brand">Weekly Hustle</p>');
     expect(html).toContain("Welcome");
-    expect(html).toContain('alt="Weekly Hustle"');
     expect(html).toContain("Sign in or create an account with your email.");
   });
 
@@ -26,8 +24,9 @@ describe("LoginPage", () => {
     expect(html).not.toMatch(/Facebook|Apple|Forgot/);
   });
 
-  it("has the theme toggle in the corner", () => {
-    expect(html).toContain("login-theme");
+  it("has no theme picker: the page follows the browser's light or dark setting", () => {
+    expect(html).not.toContain("login-theme");
+    expect(html).not.toMatch(/Switch to|theme/i);
   });
 
   it("starts without an error message", () => {

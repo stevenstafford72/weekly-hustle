@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { authErrorMessage, cooldownLeft, isValidEmail } from "./auth";
 import Logo from "./Logo";
-import ThemeToggle from "./ThemeToggle";
 import { supabase } from "./supabase";
 import "./LoginPage.css";
 
@@ -19,7 +18,8 @@ function GoogleMark() {
 
 /*
   Sign up and sign in are one page: an email gets a sign-in link (a new email
-  becomes a new account), or Google. No password in version 1.
+  becomes a new account), or Google. No password in version 1. No theme picker
+  here: index.html already starts in the browser's light or dark setting.
 */
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -78,12 +78,9 @@ export default function LoginPage() {
 
   return (
     <main className="login">
-      <div className="login-theme">
-        <ThemeToggle />
-      </div>
-
       <div className="login-card">
-        <Logo className="login-logo" alt="Weekly Hustle" />
+        <Logo className="login-logo" />
+        <p className="login-brand">Weekly Hustle</p>
 
         {step === "form" ? (
           <>

@@ -1,6 +1,5 @@
 .login {
   box-sizing: border-box;
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -10,12 +9,6 @@
   color: var(--text);
 }
 
-.login-theme {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-}
-
 .login-card {
   display: flex;
   flex-direction: column;
@@ -23,7 +16,7 @@
   width: 100%;
   max-width: 440px;
   padding: 36px 32px 32px;
-  border: 1px solid var(--border);
+  border: 2px solid var(--accent); /* the logo's blue, in each theme */
   border-radius: 20px;
   background: var(--surface);
   box-shadow: 0 8px 32px var(--shadow-color);
@@ -31,9 +24,17 @@
 
 .login-logo {
   align-self: center;
-  width: 64px;
-  height: 64px;
-  margin-bottom: 16px;
+  width: 112px;
+  height: 112px;
+  margin-bottom: 12px;
+}
+
+.login-brand {
+  margin: 0 0 20px;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-align: center;
 }
 
 .login-title {

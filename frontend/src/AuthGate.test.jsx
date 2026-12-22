@@ -6,9 +6,6 @@ vi.mock("./supabase", () => ({ supabase: null, signOut: vi.fn() }));
 
 import { GateView } from "./AuthGate";
 
-// ThemeToggle reads the theme from <html> while rendering; tests run without a DOM.
-vi.stubGlobal("document", { documentElement: { dataset: { theme: "dark" } } });
-
 const session = { user: { email: "steve@example.com" } };
 const app = (s) => <p>app for {s.user.email}</p>;
 
