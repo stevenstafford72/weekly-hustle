@@ -40,3 +40,22 @@ Run it after every migration and before a release.
 | 005 | `005_create_events.sql` | Creates the `events` table (blocked time: title, date, start time, length, color, notes) and an index on `event_date` | 2026-12-21 (drift check clean) | pending | #76 |
 | 006 | `006_add_usual_hours.sql` | Adds `jobs.usual_start` and `jobs.usual_end` (a salary job's usual hours) with checks: both set or both empty, and different | 2026-12-21 (drift check clean) | pending | #85 |
 | 007 | `007_add_user_id.sql` | Adds nullable `user_id` (to `auth.users`, cascade) on `jobs` and `events`, two indexes, and row level security (no policies) on `jobs`, `shifts`, `events` | 2026-12-21 (drift check clean; RLS to confirm in the table editor) | pending | #88 |
+| 008 | `008_require_user_id.sql` | Makes `jobs.user_id` and `events.user_id` NOT NULL; refuses while any row has no owner | pending | pending | #92 |
+
+## Claiming existing rows (before 008)
+
+Rows created before sign-in existed have no owner (`user_id` is NULL). After you have signed in once on an environment, give them to your account, then apply 008:
+
+1. Supabase > Authentication > Users: copy your user id (a UUID).
+2. In that environment's SQL editor (replace the id, keep the quotes):
+
+```sql
+UPDATE jobs   SET user_id = 'YOUR-USER-ID' WHERE user_id IS NULL;
+UPDATE events SET user_id = 'YOUR-USER-ID' WHERE user_id IS NULL;
+SELECT (SELECT count(*) FROM jobs WHERE user_id IS NULL) AS unowned_jobs,
+       (SELECT count(*) FROM events WHERE user_id IS NULL) AS unowned_events;  -- both 0
+```
+
+3. Apply `008_require_user_id.sql`, then run the drift check.
+
+Shifts need nothing: they belong to their job.
