@@ -1,7 +1,64 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createEvent, createJob, createShift, deleteEvent, getEvents, getLastShift, getWeeklySummary, updateEvent } from "./api";
 
+// The real client needs project keys; tests control the session instead.
+const auth = vi.hoisted(() => ({ getSession: vi.fn(), signOut: vi.fn() }));
+vi.mock("./supabase", () => ({ supabase: { auth }, signOut: auth.signOut }));
+
+beforeEach(() => {
+  auth.getSession.mockReset().mockResolvedValue({ data: { session: null } });
+  auth.signOut.mockReset().mockResolvedValue(undefined);
+});
 afterEach(() => vi.unstubAllGlobals());
+
+describe("sign-in token", () => {
+  function stubFetch(response) {
+    const fetchMock = vi.fn().mockResolvedValue(response);
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  it("sends the signed-in user's token as a Bearer header", async () => {
+    auth.getSession.mockResolvedValue({ data: { session: { access_token: "tok123" } } });
+    const fetchMock = stubFetch({ ok: true, json: async () => [] });
+
+    await getEvents("2026-12-14", "2026-12-20");
+
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer tok123");
+  });
+
+  it("sends no Authorization header without a session", async () => {
+    const fetchMock = stubFetch({ ok: true, json: async () => [] });
+
+    await getEvents("2026-12-14", "2026-12-20");
+
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
+  });
+
+  it("only labels a request as JSON when it has a body", async () => {
+    const fetchMock = stubFetch({ ok: true, json: async () => ({}) });
+
+    await deleteEvent(1);
+    await createEvent({ title: "X" });
+
+    expect(fetchMock.mock.calls[0][1].headers["Content-Type"]).toBeUndefined();
+    expect(fetchMock.mock.calls[1][1].headers["Content-Type"]).toBe("application/json");
+  });
+
+  it("signs the user out on a 401 and still throws", async () => {
+    stubFetch({ ok: false, status: 401 });
+
+    await expect(deleteEvent(1)).rejects.toThrow("401");
+    expect(auth.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not sign out on other errors", async () => {
+    stubFetch({ ok: false, status: 404 });
+
+    await expect(deleteEvent(1)).rejects.toThrow("404");
+    expect(auth.signOut).not.toHaveBeenCalled();
+  });
+});
 
 describe("getWeeklySummary", () => {
   it("asks /weekly-summary for the week and returns the JSON", async () => {

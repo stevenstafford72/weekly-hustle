@@ -4,11 +4,11 @@ import "./SettingsMenu.css";
 
 /*
   The gear in the top right, next to the light/dark button. It opens a small
-  menu; for now the only item is Manage hustles. More settings go here later.
+  menu: who is signed in, Manage hustles and Sign out. More settings go here later.
 
   Escape, a click outside or picking an item closes it.
 */
-export default function SettingsMenu({ onManageHustles }) {
+export default function SettingsMenu({ email, onManageHustles, onSignOut }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
   const buttonRef = useRef(null);
@@ -56,6 +56,7 @@ export default function SettingsMenu({ onManageHustles }) {
 
       {open && (
         <div id="settings-menu-list" className="settings-menu-list" role="menu">
+          {email && <p className="settings-menu-email">{email}</p>}
           <button
             type="button"
             role="menuitem"
@@ -65,6 +66,11 @@ export default function SettingsMenu({ onManageHustles }) {
           >
             Manage hustles
           </button>
+          {onSignOut && (
+            <button type="button" role="menuitem" className="settings-menu-item" onClick={() => pick(onSignOut)}>
+              Sign out
+            </button>
+          )}
         </div>
       )}
     </div>

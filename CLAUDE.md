@@ -17,7 +17,7 @@ Backend (from `backend/`):
 
 Frontend (from `frontend/`):
 - `npm install`, `npm run dev` (Vite on http://localhost:5173), `npm run build`, `npm run lint`, `npm test` (Vitest unit tests, e.g. `src/theme.test.js`)
-- Requires `VITE_API_URL` pointing at the backend.
+- Requires `VITE_API_URL` pointing at the backend, plus `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for sign-in (see `frontend/.env.example`; put real values in `.env.local`). The backend needs `SUPABASE_URL` in `.env`.
 
 Tests (from `backend/`, pytest config in `pytest.ini`):
 - Install: `pip install -r requirements-dev.txt` (includes `requirements.txt`; test tools never go in `requirements.txt`)
@@ -42,6 +42,7 @@ Tests (from `backend/`, pytest config in `pytest.ini`):
 
 - Sign-in is Supabase Auth. The browser sends its access token as `Authorization: Bearer ...`; `get_current_user` in `backend/main.py` verifies it against the project's public keys (`SUPABASE_URL` + `/auth/v1/.well-known/jwks.json`, no secret on the backend) and returns the user's UUID. Missing or bad token = 401. Every endpoint except `/` takes `user: CurrentUser` and scopes its SQL to `user_id` (shifts through their job). Someone else's row is a 404, never a 403.
 - `jobs.user_id` and `events.user_id` point at `auth.users`; shifts belong to their job. Row level security is on for all three tables with no policies, so the Supabase Data API reads nothing; the backend connects as the table owner. New tables need the same.
+- Frontend: `main.jsx` wraps `App` in `AuthGate` (loading → `LoginPage` → app). `supabase.js` is the one client (null if the keys are missing). Every backend call goes through `request()` in `api.js`, which adds the Bearer token and signs out on a 401. Sign out and the account email live in `SettingsMenu`.
 - Tests: `client` overrides `get_current_user` (signed in as `USER_A`; change `signed_in["user"]` to act as `USER_B`); `anonymous_client` uses the real check. `tests/auth_stub.py` creates a stand-in `auth.users` in the Docker test DB. `tests/unit/test_auth.py` covers the real token check with locally signed tokens.
 
 ## Schema changes

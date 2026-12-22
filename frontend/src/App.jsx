@@ -4,6 +4,7 @@ import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, d
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
 import SettingsMenu from "./SettingsMenu";
+import { signOut } from "./supabase";
 import ManageHustlesPortal from "./ManageHustlesPortal";
 import { getWeekRange, toDateString } from "./week";
 import EarningsReport from "./EarningsReport";
@@ -33,7 +34,7 @@ function formatWeekRange(start, end) {
   return `${startText} – ${endText}, ${endYear}`;
 }
 
-function App() {
+function App({ email }) {
   const [shifts, setShifts] = useState([]);
   const [jobs, setJobs] = useState([]);
   // Blocked time for the shown week. Only the board uses it: the reports
@@ -146,7 +147,7 @@ function App() {
             <button className="week-navigation-button" onClick={weekEnd}><ArrowRight /></button>
           </div>
           <ThemeToggle />
-          <SettingsMenu onManageHustles={() => setShowManageHustles(true)} />
+          <SettingsMenu email={email} onManageHustles={() => setShowManageHustles(true)} onSignOut={signOut} />
         </div>
       </header>
 

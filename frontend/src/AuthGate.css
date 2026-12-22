@@ -1,0 +1,15 @@
+.auth-loading {
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+.auth-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-height: 100vh;
+  padding: 48px 24px;
+  color: var(--text);
+  text-align: center;
+}

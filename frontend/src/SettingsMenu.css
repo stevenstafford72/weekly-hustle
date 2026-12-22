@@ -37,3 +37,13 @@
   outline: none;
   box-shadow: inset 0 0 0 2px var(--accent);
 }
+
+.settings-menu-email {
+  margin: 0;
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}

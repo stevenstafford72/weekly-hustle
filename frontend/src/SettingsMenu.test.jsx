@@ -10,4 +10,10 @@ describe("SettingsMenu", () => {
     expect(html).not.toContain("Manage hustles");
     expect(html).not.toContain('role="menu"');
   });
+
+  it("never shows the account details or Sign out while closed", () => {
+    const html = renderToStaticMarkup(<SettingsMenu email="steve@example.com" onSignOut={() => {}} />);
+    expect(html).not.toContain("steve@example.com");
+    expect(html).not.toContain("Sign out");
+  });
 });
