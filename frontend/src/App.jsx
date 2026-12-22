@@ -2,7 +2,6 @@ import WeekBoard from "./WeekBoard";
 import { useState, useEffect, useMemo } from "react";
 import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import ThemeToggle from "./ThemeToggle";
 import Logo from "./Logo";
 import SettingsMenu from "./SettingsMenu";
 import { signOut } from "./supabase";
@@ -148,7 +147,6 @@ function App({ email }) {
             <h2 className="week-range-desktop">{formatWeekRange(start, end)}</h2>
             <button className="week-navigation-button" onClick={weekEnd}><ArrowRight /></button>
           </div>
-          <ThemeToggle />
           <SettingsMenu email={email} onManageHustles={() => setShowManageHustles(true)} onSignOut={signOut} />
         </div>
       </header>
