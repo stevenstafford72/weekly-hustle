@@ -1,12 +1,13 @@
 import WeekBoard from "./WeekBoard";
 import { useState, useEffect, useMemo } from "react";
-import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
+import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, deleteShift, updateShift, updateEvent, createJob, deleteJob, updateJob } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Logo from "./Logo";
 import SettingsMenu from "./SettingsMenu";
 import { signOut } from "./supabase";
 import ManageHustlesPortal from "./ManageHustlesPortal";
 import { getWeekRange, toDateString } from "./week";
+import { toHHMM } from "./timePicker";
 import EarningsReport from "./EarningsReport";
 import TimeReport from "./TimeReport";
 import WeekRange from "./WeekRange";
@@ -88,6 +89,28 @@ function App({ email }) {
       setEvents(await getEvents(start, end));
     }
   }
+  // A card's pop-up saved new hours. A shift changes only its times (pay, tips
+  // and status stay as they are); an event is sent whole, as PUT /events wants.
+  async function handleEditItem(kind, item, startMin, length) {
+    if (kind === "event") {
+      await updateEvent(item.id, {
+        title: item.title,
+        event_date: item.event_date,
+        start_time: toHHMM(startMin),
+        planned_minutes: length,
+        color: item.color ?? null,
+        notes: item.notes ?? "",
+      });
+      setEvents(await getEvents(start, end));
+    } else {
+      await updateShift(item.id, {
+        start_time: toHHMM(startMin),
+        end_time: toHHMM(startMin + length),
+        planned_minutes: length,
+      });
+      setShifts(await getShifts(start, end));
+    }
+  }
   async function handleCreateJobs(job) {
     const saved = await createJob(job);
     const updated = await getJobs();
@@ -140,6 +163,7 @@ function App({ email }) {
         onCreateEvent={handleCreateEvent}
         onDeleteEvent={handleDeleteEvent}
         onCreateJob={handleCreateJobs}
+        onEditItem={handleEditItem}
       />
       {showManageHustles && (
         <ManageHustlesPortal

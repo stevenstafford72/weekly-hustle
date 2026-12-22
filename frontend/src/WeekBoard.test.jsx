@@ -39,12 +39,19 @@ describe("WeekBoard events", () => {
     expect(render()).toContain("--event-fill:#2f64b8");
   });
 
-  it("has a delete button named for the event", () => {
-    expect(render()).toContain('aria-label="Delete Doctor appointment"');
+  it("is a button named for the event and its time, that opens the change panel", () => {
+    const html = render();
+    expect(html).toContain('aria-label="Doctor appointment, 5:30 – 6:30 PM. Change or remove"');
+    expect(html).toMatch(/<button[^>]*class="card card--event"/);
+    expect(html).toContain('aria-expanded="false"');
+  });
+
+  it("no longer has the hover-only delete x", () => {
+    expect(render()).not.toContain("card-delete");
   });
 
   it("never shows money on an event card", () => {
-    const eventCard = render({ shifts: [] }).match(/card card--event.*?<\/div><\/div>/s)[0];
+    const eventCard = render({ shifts: [] }).match(/card card--event.*?<\/button>/s)[0];
     expect(eventCard).not.toContain("$");
   });
 

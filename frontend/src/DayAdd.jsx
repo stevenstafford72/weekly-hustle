@@ -12,16 +12,12 @@ import {
   validateEvent,
   validateNewJob,
 } from "./dayLane";
+import TimeFields from "./TimeFields";
 import { sortJobs } from "./hustleColor";
 import { useKeepInView } from "./keepInView";
 import {
-  DAY,
   DEFAULT_LENGTH,
   DEFAULT_START,
-  LENGTH_OPTIONS,
-  START_OPTIONS,
-  formatClock,
-  formatLength,
 } from "./timePicker";
 
 /*
@@ -422,51 +418,5 @@ function JobStep({ jobs, onPick, onNew, onBack }) {
         Back
       </button>
     </div>
-  );
-}
-
-// Start and end pickers shared by the shift hours step and the event step.
-// Length is the source of truth; the end time is derived from it.
-function TimeFields({ idPrefix, startLabel, endLabel, startMin, length, onStart, onLength, disabled }) {
-  return (
-    <>
-      <div className="day-add-field">
-        <label htmlFor={`${idPrefix}-start`} className="shift-label">
-          {startLabel}
-        </label>
-        <select
-          id={`${idPrefix}-start`}
-          className="shift-input"
-          value={startMin}
-          onChange={(e) => onStart(Number(e.target.value))}
-          disabled={disabled}
-        >
-          {START_OPTIONS.map((m) => (
-            <option key={m} value={m}>
-              {formatClock(m)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="day-add-field">
-        <label htmlFor={`${idPrefix}-end`} className="shift-label">
-          {endLabel} <span className="day-add-length">{formatLength(length)}</span>
-        </label>
-        <select
-          id={`${idPrefix}-end`}
-          className="shift-input"
-          value={length}
-          onChange={(e) => onLength(Number(e.target.value))}
-          disabled={disabled}
-        >
-          {LENGTH_OPTIONS.map((len) => (
-            <option key={len} value={len}>
-              {formatClock(startMin + len)}
-              {startMin + len >= DAY ? " (+1 day)" : ""}
-            </option>
-          ))}
-        </select>
-      </div>
-    </>
   );
 }

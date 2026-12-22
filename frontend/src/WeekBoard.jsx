@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import "./WeekBoard.css";
+import CardPanel from "./CardPanel";
 import DayAdd from "./DayAdd";
 import UndoToast from "./UndoToast";
 import { cardKind, hustleCardVars } from "./hustleColor";
@@ -39,9 +40,12 @@ export default function WeekBoard({
   onCreateEvent,
   onDeleteEvent,
   onCreateJob,
+  onEditItem, // (kind, item, startMin, length) => promise
 }) {
   // One pop-up open at a time: the date of the lane it is open in
   const [openDay, setOpenDay] = useState(null);
+  // ...or the card whose pop-up is open ("shift-12" / "event-3"); never both
+  const [openCard, setOpenCard] = useState(null);
   const [toast, setToast] = useState(null); // { id, message, kind: "shift" | "event", itemId }
   // Phone: the day shown under the week strip (the other six lanes are hidden)
   const [pickedDay, setPickedDay] = useState(null);
@@ -112,6 +116,7 @@ export default function WeekBoard({
             onClick={() => {
               setPickedDay(day.dateStr);
               setOpenDay(null);
+              setOpenCard(null);
             }}
           >
             <span className="strip-name">{day.name}</span>
@@ -143,7 +148,7 @@ export default function WeekBoard({
               weekOf.dateStr === todayStr && "today",
               weekOf.dateStr === shownDay && "is-shown", // phone: the only lane visible
               // an open pop-up rises above the lanes next to it
-              openDay === weekOf.dateStr && "is-open",
+              (openDay === weekOf.dateStr || weekOf.items.some(({ kind, item }) => openCard === `${kind}-${item.id}`)) && "is-open",
               // Fri-Sun pop-ups open to the left, so they never run off the screen
               index > 3 && "opens-left",
             ]
@@ -162,36 +167,46 @@ export default function WeekBoard({
             </div>
 
             <div className="cards">
-              {weekOf.items.map(({ kind, item: s }) => {
-                if (kind === "event") {
-                  return (
-                    <div className="card card--event" style={eventCardVars(s.color)} title={s.title} key={`event-${s.id}`}>
-                      <button
-                        className="card-delete"
-                        aria-label={`Delete ${s.title}`}
-                        onClick={() => onDeleteEvent(s.id)}
-                      >
-                        x
-                      </button>
-                      <TimeText label={shortRange(s.start_time, s.planned_minutes)} />
-                      <span className="card-job">{s.title}</span>
-                    </div>
-                  );
-                }
+              {weekOf.items.map(({ kind, item }) => {
+                const key = `${kind}-${item.id}`;
+                const isEvent = kind === "event";
+                const name = isEvent ? item.title : item.job_name ?? "Unknown";
+                const label = shortRange(item.start_time, item.planned_minutes);
+                const look = isEvent ? "event" : cardKind(item);
+                const style = isEvent ? eventCardVars(item.color) : look === "hustle" ? hustleCardVars(item.job_color) : undefined;
 
-                const name = s.job_name ?? "Unknown";
                 return (
-                  <div
-                    className={`card card--${cardKind(s)}`}
-                    style={cardKind(s) === "hustle" ? hustleCardVars(s.job_color) : undefined}
-                    title={name}
-                    key={`shift-${s.id}`}
-                  >
-                    <button className="card-delete" aria-label={`Delete ${name}`} onClick={() => onDeleteShift(s.id)}>
-                      x
+                  <div className="card-wrap" key={key}>
+                    <button
+                      type="button"
+                      className={`card card--${look}`}
+                      style={style}
+                      title={name}
+                      aria-label={`${name}, ${label}. Change or remove`}
+                      aria-expanded={openCard === key}
+                      onClick={() => {
+                        setOpenDay(null);
+                        setOpenCard((current) => (current === key ? null : key));
+                      }}
+                    >
+                      <TimeText label={label} />
+                      <span className="card-job">{name}</span>
                     </button>
-                    <TimeText label={shortRange(s.start_time, s.planned_minutes)} />
-                    <span className="card-job">{name}</span>
+                    {openCard === key && (
+                      <CardPanel
+                        title={name}
+                        item={item}
+                        onClose={() => setOpenCard(null)}
+                        onRemove={async () => {
+                          await (isEvent ? onDeleteEvent : onDeleteShift)(item.id);
+                          setOpenCard(null);
+                        }}
+                        onSave={async (startMin, length) => {
+                          await onEditItem(kind, item, startMin, length);
+                          setOpenCard(null);
+                        }}
+                      />
+                    )}
                   </div>
                 );
               })}
@@ -202,7 +217,10 @@ export default function WeekBoard({
               dayLabel={weekOf.label}
               jobs={jobs}
               open={openDay === weekOf.dateStr}
-              onOpen={() => setOpenDay(weekOf.dateStr)}
+              onOpen={() => {
+                setOpenCard(null);
+                setOpenDay(weekOf.dateStr);
+              }}
               onClose={() => setOpenDay(null)}
               onCreateShift={onCreateShift}
               onCreateJob={onCreateJob}

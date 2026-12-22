@@ -363,3 +363,12 @@
     display: inline;
   }
 }
+
+/* The card pop-up (CardPanel.jsx) reuses the panel look */
+.day-add-title--full {
+  white-space: normal;
+}
+
+.card-remove {
+  color: var(--danger);
+}

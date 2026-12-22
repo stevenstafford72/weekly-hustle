@@ -13,7 +13,7 @@ from typing import get_args
 import pytest
 from pydantic import ValidationError
 
-from main import Shift, ShiftCreate
+from main import SHIFT_UPDATE_COLUMNS, Shift, ShiftCreate, ShiftUpdate
 
 
 def test_shift_create_accepts_minimal_valid_payload(shift_payload):
@@ -280,3 +280,87 @@ def test_shift_create_accepts_start_and_end_time_together(shift_payload):
     # Assert
     assert shift.start_time is not None
     assert shift.end_time is not None
+
+
+# --- ShiftUpdate (PATCH /shifts/{id}) ---------------------------------------------
+
+
+def test_shift_update_only_reports_the_fields_that_were_sent():
+    # Arrange / Act
+    change = ShiftUpdate(start_time="09:00", end_time="13:00", planned_minutes=240)
+
+    # Assert: exclude_unset is what the endpoint turns into SQL, so nothing else is touched
+    assert change.model_dump(exclude_unset=True) == {
+        "start_time": time(9, 0),
+        "end_time": time(13, 0),
+        "planned_minutes": 240,
+    }
+
+
+def test_shift_update_rejects_an_empty_change():
+    with pytest.raises(ValidationError) as exc_info:
+        ShiftUpdate()
+
+    assert "at least one field" in exc_info.value.errors()[0]["msg"]
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "error_type"),
+    [
+        ("planned_minutes", 0, "greater_than"),
+        ("actual_minutes", -1, "greater_than_equal"),
+        ("pay_amount", "-0.01", "greater_than_equal"),
+        ("tips", "-0.01", "greater_than_equal"),
+        ("status", "done", "literal_error"),
+    ],
+)
+def test_shift_update_keeps_the_create_constraints(field, value, error_type):
+    with pytest.raises(ValidationError) as exc_info:
+        ShiftUpdate(**{field: value})
+
+    error = exc_info.value.errors()[0]
+    assert (error["loc"], error["type"]) == ((field,), error_type)
+
+
+@pytest.mark.parametrize("field", ["shift_date", "planned_minutes", "tips", "status"])
+def test_shift_update_cannot_clear_a_required_column(field):
+    # Arrange: these four are NOT NULL in schema.sql
+    with pytest.raises(ValidationError) as exc_info:
+        ShiftUpdate(**{field: None})
+
+    assert f"{field} cannot be empty" in exc_info.value.errors()[0]["msg"]
+
+
+@pytest.mark.parametrize("field", ["actual_minutes", "pay_amount"])
+def test_shift_update_can_clear_an_optional_column(field):
+    assert ShiftUpdate(**{field: None}).model_dump(exclude_unset=True) == {field: None}
+
+
+@pytest.mark.parametrize("only", [{"start_time": "09:00"}, {"end_time": "17:00"}])
+def test_shift_update_rejects_only_one_of_start_and_end_time(only):
+    with pytest.raises(ValidationError) as exc_info:
+        ShiftUpdate(**only)
+
+    assert "start_time and end_time" in exc_info.value.errors()[0]["msg"]
+
+
+def test_shift_update_rejects_one_time_set_and_the_other_cleared():
+    with pytest.raises(ValidationError):
+        ShiftUpdate(start_time="09:00", end_time=None)
+
+
+def test_shift_update_can_clear_both_times_together():
+    change = ShiftUpdate(start_time=None, end_time=None)
+
+    assert change.model_dump(exclude_unset=True) == {"start_time": None, "end_time": None}
+
+
+def test_shift_update_ignores_job_id_so_a_shift_never_changes_owner():
+    # Arrange: job_id is not a ShiftUpdate field; an extra key is dropped, not stored
+    change = ShiftUpdate(planned_minutes=60, job_id=99)
+
+    assert "job_id" not in change.model_dump(exclude_unset=True)
+
+
+def test_shift_update_fields_are_all_in_the_allowed_columns():
+    assert set(ShiftUpdate.model_fields) == set(SHIFT_UPDATE_COLUMNS)

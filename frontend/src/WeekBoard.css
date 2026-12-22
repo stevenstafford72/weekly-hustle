@@ -91,6 +91,7 @@
 
 /* One height for every card (56px here, 66px on phones), so a lane reads as a
    clean stack whatever is in it.
+   A card is a button: tapping it opens its pop-up (CardPanel.jsx).
    Two looks, picked by cardKind() in hustleColor.js:
    card--plain  = quiet black/white card for a job with no color
    card--hustle = filled with the job's color
@@ -112,6 +113,7 @@
   font-family: var(--card-font);
   letter-spacing: 0;
   text-align: left;
+  cursor: pointer;
   transition: filter 0.15s;
 }
 
@@ -136,6 +138,20 @@
   --card-border: transparent;
 }
 
+.card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.card:active,
+.card[aria-expanded="true"] {
+  filter: brightness(1.12);
+}
+
+.card-wrap {
+  position: relative; /* the card's pop-up floats over it */
+}
+
 .card-time {
   white-space: nowrap;
   font-size: 13px;
@@ -153,35 +169,6 @@
   font-size: 15px;
   font-weight: 800;
   line-height: 21px;
-}
-
-/* Delete x (replaced by the tap-to-edit panel in the card-panel ticket) */
-.card-delete {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 20px;
-  height: 20px;
-  border: none;
-  border-radius: 50%;
-  background: var(--danger-fill);
-  color: white;
-  /* ring in the column color so the button stays visible over a filled card */
-  box-shadow: 0 0 0 2px var(--surface);
-  font-size: 12px;
-  font-weight: bold;
-  cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.1s ease;
-}
-
-.card:hover .card-delete {
-  opacity: 1;
-  pointer-events: auto;
 }
 
 /* Text follows the lane: the narrower the lane, the smaller the card text,

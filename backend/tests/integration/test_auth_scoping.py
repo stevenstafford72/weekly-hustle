@@ -16,6 +16,7 @@ ALL_ENDPOINTS = [
     ("get", "/jobs/1/last-shift?before=2026-12-18", None),
     ("get", "/shifts", None),
     ("post", "/shifts", {"job_id": 1, "shift_date": "2026-12-18", "planned_minutes": 60}),
+    ("patch", "/shifts/1", {"planned_minutes": 60}),
     ("delete", "/shifts/1", None),
     ("get", "/weekly-shifts?start=2026-12-14&end=2026-12-20", None),
     ("get", "/events?start=2026-12-14&end=2026-12-20", None),
@@ -101,6 +102,23 @@ def test_a_user_only_sees_shifts_of_their_own_jobs(client, signed_in, db, insert
     assert [s["id"] for s in week] == [mine]
     signed_in["user"] = USER_B
     assert [s["id"] for s in client.get("/shifts").json()] == [theirs]
+
+
+def test_a_user_cannot_change_another_users_shift(client, signed_in, db, insert_job):
+    shift = make_shift(db, insert_job()["id"])
+    signed_in["user"] = USER_B
+
+    response = client.patch(f"/shifts/{shift}", json={"planned_minutes": 999})
+
+    assert response.status_code == 404
+    assert db.execute("SELECT planned_minutes FROM shifts WHERE id = %s", (shift,)).fetchone() == {"planned_minutes": 60}
+
+
+def test_a_user_can_change_their_own_shift(client, db, insert_job):
+    shift = make_shift(db, insert_job()["id"])
+
+    assert client.patch(f"/shifts/{shift}", json={"planned_minutes": 90}).status_code == 200
+    assert db.execute("SELECT planned_minutes FROM shifts WHERE id = %s", (shift,)).fetchone() == {"planned_minutes": 90}
 
 
 def test_a_user_cannot_delete_another_users_shift(client, signed_in, db, insert_job):
