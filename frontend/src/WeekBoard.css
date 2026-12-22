@@ -26,6 +26,11 @@
   container: lane / inline-size;
 }
 
+/* the lane with an open pop-up sits above its neighbours */
+.column.is-open {
+  z-index: 20;
+}
+
 /* Today: an inset ring, so the lane keeps the same size as its neighbours */
 .column.today {
   border-color: var(--accent);

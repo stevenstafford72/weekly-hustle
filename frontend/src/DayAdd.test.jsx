@@ -20,6 +20,18 @@ describe("DayAdd", () => {
     expect(html).not.toContain("day-add-panel");
   });
 
+  it("closed: the + is not expanded", () => {
+    expect(render(false)).toContain('aria-expanded="false"');
+  });
+
+  it("open: the + stays in place under the panel, marked expanded", () => {
+    const html = render(true);
+    expect(html).toContain('aria-label="Add to Friday"');
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain("day-add-btn is-open");
+    expect(html).toContain("day-add-panel");
+  });
+
   it("open: first asks Shift or Event for that day, without asking for a date", () => {
     const html = render(true);
     expect(html).toContain("Add to Friday");

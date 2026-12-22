@@ -13,6 +13,7 @@ import {
   validateNewJob,
 } from "./dayLane";
 import { sortJobs } from "./hustleColor";
+import { useKeepInView } from "./keepInView";
 import {
   DAY,
   DEFAULT_LENGTH,
@@ -24,36 +25,40 @@ import {
 } from "./timePicker";
 
 /*
-  The faint + under a day's cards. Opening it shows a small pop-up in the same
-  lane; the day is already known, so the app never asks for it.
+  The faint + under a day's cards. Opening it shows a small pop-up on top of the
+  +, so no lane or report moves; the day is already known, so the app never
+  asks for it.
 
   The open day lives in WeekBoard (`open`), so only one pop-up is open at a
   time. The panel is mounted only while open, so it starts fresh every time.
 */
 
 export default function DayAdd({ dateStr, dayLabel, jobs, open, onOpen, onClose, onCreateShift, onCreateJob, onCreateEvent, onAdded }) {
-  if (!open) {
-    return (
-      <div className="day-add">
-        <button type="button" className="day-add-btn" onClick={onOpen} aria-label={`Add to ${dayLabel}`}>
-          +
-        </button>
-      </div>
-    );
-  }
-
+  // The + stays in place while the panel is open: the panel floats on top of it
+  // (position: absolute in DayAdd.css), so nothing in the lane moves.
   return (
     <div className="day-add">
-      <Panel
-        dateStr={dateStr}
-        dayLabel={dayLabel}
-        jobs={jobs}
-        onClose={onClose}
-        onCreateShift={onCreateShift}
-        onCreateJob={onCreateJob}
-        onCreateEvent={onCreateEvent}
-        onAdded={onAdded}
-      />
+      <button
+        type="button"
+        className={`day-add-btn${open ? " is-open" : ""}`}
+        onClick={onOpen}
+        aria-label={`Add to ${dayLabel}`}
+        aria-expanded={open}
+      >
+        +<span className="day-add-word"> Add</span>
+      </button>
+      {open && (
+        <Panel
+          dateStr={dateStr}
+          dayLabel={dayLabel}
+          jobs={jobs}
+          onClose={onClose}
+          onCreateShift={onCreateShift}
+          onCreateJob={onCreateJob}
+          onCreateEvent={onCreateEvent}
+          onAdded={onAdded}
+        />
+      )}
     </div>
   );
 }
@@ -79,8 +84,11 @@ function Panel({ dateStr, dayLabel, jobs, onClose, onCreateShift, onCreateJob, o
 
   // Focus moves into the pop-up when it opens and on every step
   useEffect(() => {
-    panelRef.current?.querySelector("button, input, select")?.focus();
+    panelRef.current?.querySelector("button, input, select")?.focus({ preventScroll: true });
   }, [step]);
+
+  // If a step is tall enough to run off the bottom, slide it up (never moves the page)
+  useKeepInView(panelRef, step);
 
   // Escape or a click outside closes it (not while saving)
   useEffect(() => {

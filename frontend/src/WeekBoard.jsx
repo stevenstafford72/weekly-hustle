@@ -100,11 +100,18 @@ export default function WeekBoard({
     <>
       <div className="board">
 
-        {days.map((weekOf) => (
+        {days.map((weekOf, index) => (
           <div
-            className={`column ${
-              weekOf.dateStr === todayStr ? "today" : ""
-            }`}
+            className={[
+              "column",
+              weekOf.dateStr === todayStr && "today",
+              // an open pop-up rises above the lanes next to it
+              openDay === weekOf.dateStr && "is-open",
+              // Fri-Sun pop-ups open to the left, so they never run off the screen
+              index > 3 && "opens-left",
+            ]
+              .filter(Boolean)
+              .join(" ")}
             key={weekOf.dateStr}
           >
             <div className="day-header">

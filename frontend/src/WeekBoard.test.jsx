@@ -55,3 +55,17 @@ describe("WeekBoard events", () => {
     expect(html).toContain("card--plain");
   });
 });
+
+describe("WeekBoard pop-up placement", () => {
+  const columns = (html) => [...html.matchAll(/<div class="(column[^"]*)"/g)].map((m) => m[1]);
+
+  it("opens Friday, Saturday and Sunday pop-ups to the left, Monday to Thursday to the right", () => {
+    const classes = columns(render());
+    expect(classes).toHaveLength(7);
+    expect(classes.map((c) => c.includes("opens-left"))).toEqual([false, false, false, false, true, true, true]);
+  });
+
+  it("marks no lane open until a pop-up is open", () => {
+    expect(columns(render()).some((c) => c.includes("is-open"))).toBe(false);
+  });
+});
