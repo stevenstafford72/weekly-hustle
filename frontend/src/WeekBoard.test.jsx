@@ -19,7 +19,8 @@ describe("WeekBoard events", () => {
     const html = render();
     expect(html).toContain("card--event");
     expect(html).toContain("Doctor appointment");
-    expect(html).toContain("5:30 PM - 6:30 PM");
+    expect(html).toContain("5:30 – 6:30");
+    expect(html).toContain('<span class="ampm"> PM</span>');
   });
 
   it("sorts an event between the shifts around it", () => {

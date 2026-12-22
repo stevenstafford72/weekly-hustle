@@ -190,3 +190,117 @@
     height: 1px;
   }
 }
+
+/* iPad (any direction) and anything narrower than 1100px: no year in the date,
+   44px touch targets, and the board takes the height the page has left, so the
+   reports sit at the bottom of the screen. */
+@media (max-width: 1400px) and (pointer: coarse), (max-width: 1100px) {
+  .wr-year {
+    display: none;
+  }
+
+  .week-navigation-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .week-range-desktop {
+    min-width: 0;
+    text-align: center;
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  .app {
+    flex: 1;
+    padding: 0 clamp(10px, 1.6vw, 20px) 16px;
+  }
+
+  .board {
+    flex: 1;
+  }
+
+  .column {
+    min-height: 280px;
+  }
+
+  .app-header {
+    margin-bottom: 14px;
+    padding: 12px 4px;
+  }
+
+  .header-left {
+    gap: 24px;
+  }
+
+  .app-logo {
+    margin-right: -12px;
+  }
+
+  .reports {
+    margin-top: 18px;
+    padding-top: 18px;
+  }
+}
+
+/* Upright iPads: money and time as two aligned rows. Each row is a 124px
+   ring or pie, then three equal columns (display: contents lets the parts of
+   each report sit directly in the row's grid). */
+@media (min-width: 601px) and (max-width: 1100px) {
+  .reports {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .reports-divider {
+    width: auto;
+    height: 1px;
+  }
+
+  .reports .er-body,
+  .reports .time-report {
+    display: grid;
+    grid-template-columns: 124px repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: 20px;
+  }
+
+  .reports :is(.er-col, .tr-col) {
+    display: contents;
+  }
+
+  .reports :is(.er-rule, .er-vrule) {
+    display: none;
+  }
+
+  .reports .er-ring,
+  .reports svg {
+    width: 124px;
+    height: 124px;
+  }
+
+  .reports .er-total {
+    padding: 0;
+    border: 0;
+  }
+
+  .reports .er-total-amount,
+  .reports .tr-free {
+    font-size: 32px;
+    line-height: 1.15;
+  }
+
+  .reports .tr-headline,
+  .reports .tr-small {
+    display: block;
+  }
+
+  .reports .earnings,
+  .reports .time-report {
+    flex: none;
+  }
+
+  .reports .er-sample {
+    margin: 8px 0 0;
+  }
+}

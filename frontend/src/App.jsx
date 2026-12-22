@@ -9,30 +9,12 @@ import ManageHustlesPortal from "./ManageHustlesPortal";
 import { getWeekRange, toDateString } from "./week";
 import EarningsReport from "./EarningsReport";
 import TimeReport from "./TimeReport";
+import WeekRange from "./WeekRange";
 import { weekHours } from "./time";
 import { sampleScenario, sampleStatus, sampleSummary } from "./earnings";
 
 import "./App.css";
 
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-// Turns "2026-10-19", "2026-10-25" into "Oct 19 – 25, 2026"
-function formatWeekRange(start, end) {
-  const [startYear, startMonth, startDay] = start.split("-").map(Number);
-  const [endYear, endMonth, endDay] = end.split("-").map(Number);
-
-  const startText = `${MONTHS[startMonth - 1]} ${startDay}`;
-  // Only repeat the month if the week crosses into a new one
-  const endText = startMonth === endMonth
-    ? endDay
-    : `${MONTHS[endMonth - 1]} ${endDay}`;
-
-  if (startYear !== endYear) {
-    return `${startText} ${startYear} – ${endText}, ${endYear}`;
-  }
-  return `${startText} – ${endText}, ${endYear}`;
-}
 
 function App({ email }) {
   const [shifts, setShifts] = useState([]);
@@ -132,20 +114,17 @@ function App({ email }) {
           <Logo className="app-logo" />
           <div className="title-group">
             <h1 className="app-title">Weekly Hustle</h1>
-            <h2 className="week-range-mobile">{formatWeekRange(start, end)}</h2>
+            <h2 className="week-range-mobile"><WeekRange start={start} end={end} /></h2>
           </div>
           <nav className="app-tabs" aria-label="Main">
             <button className="app-tab app-tab-active" aria-current="page">Week</button>
-            {/* Placeholders until the other pages are decided */}
-            <button className="app-tab" disabled>Tab 2</button>
-            <button className="app-tab" disabled>Tab 3</button>
           </nav>
         </div>
         <div className="header-right">
           <div className="week-navigation">
-            <button className="week-navigation-button" onClick={weekStart}><ArrowLeft /></button>
-            <h2 className="week-range-desktop">{formatWeekRange(start, end)}</h2>
-            <button className="week-navigation-button" onClick={weekEnd}><ArrowRight /></button>
+            <button className="week-navigation-button" aria-label="Previous week" onClick={weekStart}><ArrowLeft /></button>
+            <h2 className="week-range-desktop"><WeekRange start={start} end={end} /></h2>
+            <button className="week-navigation-button" aria-label="Next week" onClick={weekEnd}><ArrowRight /></button>
           </div>
           <SettingsMenu email={email} onManageHustles={() => setShowManageHustles(true)} onSignOut={signOut} />
         </div>

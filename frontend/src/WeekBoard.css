@@ -1,48 +1,35 @@
 .board {
   display: grid;
-  /* Mon-Sun: seven equal columns that fill the width. Below 130px each the
-     board scrolls sideways inside its own box instead of crushing the cards. */
-  grid-template-columns: repeat(7, minmax(130px, 1fr));
-  gap: clamp(6px, 0.8vw, 12px);
+  /* Mon-Sun: seven equal lanes that always fit the width, on every iPad and
+     in both directions. minmax(0, ...) lets a lane shrink below its content;
+     text then shrinks with the lane (container queries below), never the page. */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(4px, 0.75vw, 12px);
   /* every day box is as tall as the tallest one */
   align-items: stretch;
-  overflow-x: auto;
 }
 
 /* Each day is a container: same size as its neighbours, half the screen tall
-   by default (room for upcoming features), grows with its shifts */
+   by default, grows with its shifts. It is also a CSS container, so card text
+   follows the lane width and not the screen width. */
 .column {
+  position: relative;
   min-width: 0;
   min-height: 50svh;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  padding: 10px;
+  padding: clamp(4px, 0.75vw, 10px);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 20px;
+  container: lane / inline-size;
 }
 
-/* Day headers: name on the left, date number on the right */
-.day-header {
-  display: flex;
-  flex-direction: column;
-  margin: 0 0 10px;
-  color: var(--text);
-}
-
-.display-flex {
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 2px 10px;
-}
-
+/* Today: an inset ring, so the lane keeps the same size as its neighbours */
 .column.today {
-  /* 2px border replaces 1px: pull padding in by 1px so content doesn't shift */
-  border: 2px solid var(--accent);
-  padding: 9px;
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .column.today .day-header {
@@ -56,46 +43,71 @@
   font-weight: 600;
 }
 
+/* Day headers: name on the left, date number on the right */
+.day-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 28px;
+  margin: 0 0 10px;
+  padding: 3px 2px 3px 5px;
+  color: var(--text);
+}
 
-/* Day labels */
 .day-name {
   font-size: clamp(15px, 1.3vw, 20px);
   font-weight: 500;
 }
 
 .day-date {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
   min-width: 28px;
   height: 28px;
   padding: 0 4px;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   border-radius: 14px;
-  font-size: clamp(13px, 1vw, 15px);
+  font-size: 14px;
   color: var(--text-muted);
+}
+
+/* Phone only (see the 600px block): day heading and week strip */
+.day-heading,
+.day-strip {
+  display: none;
 }
 
 /* Shift cards */
 .cards {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
-/* Two looks, picked by cardKind() in hustleColor.js:
+/* One height for every card (56px here, 66px on phones), so a lane reads as a
+   clean stack whatever is in it.
+   Two looks, picked by cardKind() in hustleColor.js:
    card--plain  = quiet black/white card for a job with no color
    card--hustle = filled with the job's color
    card--event  = blocked time: solid amber, dark text, no money */
 .card {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 56px;
+  padding: 0 12px;
   background: var(--card-bg);
   color: var(--card-fg);
   border: 1px solid var(--card-border);
   border-radius: 14px;
-  padding: clamp(7px, 0.7vw, 10px) clamp(9px, 0.9vw, 12px);
   font-family: var(--card-font);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-  position: relative;
+  letter-spacing: 0;
+  text-align: left;
+  transition: filter 0.15s;
 }
 
 .card--plain {
@@ -119,40 +131,47 @@
   --card-border: transparent;
 }
 
-.card-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1px;
+.card-time {
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  color: var(--card-muted);
 }
 
+/* One line, whole words only: a name that does not fit loses its last words
+   (Momentum Technology -> Momentum) instead of wrapping or shrinking the card. */
+.card-job {
+  height: 21px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 21px;
+}
+
+/* Delete x (replaced by the tap-to-edit panel in the card-panel ticket) */
 .card-delete {
   position: absolute;
   top: -5px;
   right: -5px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
   width: 20px;
   height: 20px;
-  border-radius: 50%;
   border: none;
+  border-radius: 50%;
   background: var(--danger-fill);
   color: white;
   /* ring in the column color so the button stays visible over a filled card */
   box-shadow: 0 0 0 2px var(--surface);
   font-size: 12px;
   font-weight: bold;
-  display: flex;
-  justify-content: center;
-  align-items: center;
   cursor: pointer;
-
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.1s ease;
-}
-
-.card:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px var(--shadow-color);
 }
 
 .card:hover .card-delete {
@@ -160,113 +179,51 @@
   pointer-events: auto;
 }
 
-.card-job {
-  position: relative;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: clamp(13px, 1.05vw, 16px);
-  font-weight: 800;
-  color: var(--card-fg);
-}
-
-.card-time {
-  position: relative;
-  display: flex;
-  margin-top: 0;
-  font-size: clamp(11px, 0.85vw, 13px);
-  font-weight: 700;
-  color: var(--card-muted);
-}
-
-.card-pay {
-  display: inline-block;
-  margin-top: 6px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-/* Daily totals */
-.day-total {
-  display: flex;
-  justify-content: space-between;
-  gap: 5px;
-  padding: 10px;
-  margin-top: 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-/* Mobile layout */
-@media (max-width: 600px) {
-  .board {
-    grid-template-columns: repeat(1, minmax(200px, 1fr));
-    gap: 0;
-    overflow-x: auto;
-    margin: 0;
-  }
-
-  /* phones keep the plain list layout for now */
-  .column,
-  .column.today {
-    min-height: 0;
-    padding: 0;
-    background: none;
-    border: none;
-    border-radius: 0;
-  }
-
-  .display-flex {
-    display: flex;
-    flex-direction: col;
-    justify-content: space-between;
-    padding-left: 20px;
-    padding-right: 20px;
-  }
-
-  .day-header {
-    margin-bottom: 0;
-    padding-bottom: 0;
-  }
-
-  .day-date {
-    font-size: 1rem;
-  }
-
-  .cards {
-    gap: 8px;
-    padding: 0 10%;
-  }
-
-  /* each row is a rounded pill that keeps its card color */
+/* Text follows the lane: the narrower the lane, the smaller the card text,
+   and the AM/PM on a long label goes first. */
+@container lane (width <= 136px) {
   .card {
-    display: flex;
-    flex-direction: row-reverse;
-    border-radius: 14px;
-    padding: 11px 14px;
-    align-items: center;
+    padding: 0 8px;
+    border-radius: 12px;
   }
-
-
-  .card-job {
-    order: 1;
-    flex: 1;
-    font-size: 16px;
-  }
-
   .card-time {
-    order: 2;
-    margin-top: 0;
-    font-size: 0.9rem;
+    font-size: 12px;
   }
+  .card-job {
+    font-size: 13.5px;
+  }
+}
 
+@container lane (width <= 112px) {
+  .card-time--long .ampm {
+    display: none;
+  }
+}
+
+@container lane (width <= 98px) {
+  .card {
+    padding: 0 7px;
+  }
+  .card-time {
+    font-size: 11.5px;
+  }
+  .card-job {
+    letter-spacing: -0.02em;
+    font-size: 12.5px;
+  }
+}
+
+@container lane (width <= 90px) {
+  .card {
+    padding: 0 6px;
+  }
+  .card-time {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 1100px) {
   .column {
-    margin-bottom: 24px;
+    border-radius: 16px;
   }
 }

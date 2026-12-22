@@ -5,19 +5,26 @@ import DayAdd from "./DayAdd";
 import UndoToast from "./UndoToast";
 import { cardKind, hustleCardVars } from "./hustleColor";
 import { DAY_NAMES, getWeekStart, toDateString } from "./week";
-import { dayItems, eventCardVars, eventEnd } from "./events";
+import { dayItems, eventCardVars } from "./events";
+import { shortRange } from "./timeLabel";
 
-// Helper Function to format a time string (HH:MM) into a 12-hour format with am/pm
-function formatTime(t) {
-  if (!t) return "";
-
-  const [h, m] = t.slice(0, 5).split(":").map(Number);
-  const suffix = h >= 12 ? " PM" : " AM";
-  const hour12 = h % 12 || 12;
-
-  return m
-    ? `${hour12}:${String(m).padStart(2, "0")}${suffix}`
-    : `${hour12}:${String("00")}${suffix}`;
+// A card's time text; AM/PM sits in its own span so narrow lanes can hide it.
+// card-time--long marks labels with minutes on both ends (e.g. 10:30 – 12:30 PM).
+function TimeText({ label }) {
+  const long = (label.match(/:/g) || []).length > 1;
+  return (
+    <span className={`card-time${long ? " card-time--long" : ""}`}>
+      {label.split(/( [AP]M)/).map((part, i) =>
+        /[AP]M/.test(part) ? (
+          <span className="ampm" key={i}>
+            {part}
+          </span>
+        ) : (
+          part
+        )
+      )}
+    </span>
+  );
 }
 
 // Helper Function to get today's date as a string in the format YYYY-MM-DD
@@ -101,20 +108,15 @@ export default function WeekBoard({
             key={weekOf.dateStr}
           >
             <div className="day-header">
-              <div className="display-flex">
-              <div className="day-name">{weekOf.dateStr === todayStr ? "Today": weekOf.name}</div>
-
-              <div className="day-date">
-                {weekOf.date.getDate()}
-              </div>
-              </div>
+              <div className="day-name">{weekOf.dateStr === todayStr ? "Today" : weekOf.name}</div>
+              <div className="day-date">{weekOf.date.getDate()}</div>
             </div>
 
             <div className="cards">
               {weekOf.items.map(({ kind, item: s }) => {
                 if (kind === "event") {
                   return (
-                    <div className="card card--event" style={eventCardVars(s.color)} key={`event-${s.id}`}>
+                    <div className="card card--event" style={eventCardVars(s.color)} title={s.title} key={`event-${s.id}`}>
                       <button
                         className="card-delete"
                         aria-label={`Delete ${s.title}`}
@@ -122,45 +124,25 @@ export default function WeekBoard({
                       >
                         x
                       </button>
-
-                      <div className="card-top">
-                        <div className="card-time">
-                          {`${formatTime(s.start_time)} - ${formatTime(eventEnd(s))}`}
-                        </div>
-                      </div>
-
-                      <div className="card-job">{s.title}</div>
+                      <TimeText label={shortRange(s.start_time, s.planned_minutes)} />
+                      <span className="card-job">{s.title}</span>
                     </div>
                   );
                 }
 
+                const name = s.job_name ?? "Unknown";
                 return (
                   <div
                     className={`card card--${cardKind(s)}`}
                     style={cardKind(s) === "hustle" ? hustleCardVars(s.job_color) : undefined}
+                    title={name}
                     key={`shift-${s.id}`}
                   >
-                    <button className="card-delete" onClick={() => onDeleteShift(s.id)}>
+                    <button className="card-delete" aria-label={`Delete ${name}`} onClick={() => onDeleteShift(s.id)}>
                       x
-                    </button>  
-                    
-                   <div className="card-top">
-                <div className="card-time">
-                  {s.start_time
-                    ? `${formatTime(s.start_time)} - ${formatTime(s.end_time)}`
-                    : "No time set"}
-                </div>
-              </div>
-             
-              <div className="card-job">{s.job_name ?? "Unknown"}</div>
-              
-                    {/* Displays the pay amount for the shift */}
-                     {/* <div className="card-pay">
-                      $
-                      {Number(
-                        s.pay_amount ?? s.pay ?? 0
-                      ).toFixed(2)}
-                    </div> */}
+                    </button>
+                    <TimeText label={shortRange(s.start_time, s.planned_minutes)} />
+                    <span className="card-job">{name}</span>
                   </div>
                 );
               })}
