@@ -187,6 +187,8 @@ def test_migration_005_builds_the_table_schema_sql_describes_and_is_rerunnable(s
     # Act: run it twice
     conn.execute(MIGRATION_005.read_text())
     conn.execute(MIGRATION_005.read_text())
+    # schema.sql is the end state, so 007 (owners on events) completes the table
+    conn.execute((BACKEND / "migrations" / "007_add_user_id.sql").read_text())
 
     # Assert
     assert schema_check.diff(expected, schema_check.snapshot(conn, scratch_schema.name)) == []
@@ -270,3 +272,79 @@ def test_jobs_table_rejects_invalid_usual_hours(scratch_schema, values):
 
     with pytest.raises(psycopg.errors.CheckViolation):
         conn.execute(f"INSERT INTO jobs (name, pay_type, usual_start, usual_end) VALUES ('X', 'salary', {values})")
+
+
+# --- 007: owners (user_id) and row level security -------------------------------
+
+MIGRATION_007 = BACKEND / "migrations" / "007_add_user_id.sql"
+OWNED_TABLES = ("jobs", "shifts", "events")
+
+
+def make_pre_007_db(conn):
+    """schema.sql without owners or RLS, as dev and prod have it before 007."""
+    conn.execute(SCHEMA_SQL.read_text())
+    expected = schema_check.snapshot(conn, conn.execute("SELECT current_schema() AS s").fetchone()["s"])
+    for table in OWNED_TABLES:
+        conn.execute(f"ALTER TABLE {table} DISABLE ROW LEVEL SECURITY")
+    conn.execute("DROP INDEX jobs_user_id_idx")
+    conn.execute("DROP INDEX events_user_id_event_date_idx")
+    conn.execute("ALTER TABLE jobs DROP COLUMN user_id")
+    conn.execute("ALTER TABLE events DROP COLUMN user_id")
+    return expected
+
+
+def rls_enabled(conn, table):
+    return conn.execute(
+        "SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass(%s)", (table,)
+    ).fetchone()["relrowsecurity"]
+
+
+def test_migration_007_matches_schema_sql_enables_rls_and_is_rerunnable(scratch_schema):
+    conn = scratch_schema.conn
+    expected = make_pre_007_db(conn)
+
+    for _ in range(2):
+        conn.execute(MIGRATION_007.read_text())
+
+    assert schema_check.diff(expected, schema_check.snapshot(conn, scratch_schema.name)) == []
+    assert [rls_enabled(conn, t) for t in OWNED_TABLES] == [True, True, True]
+
+
+def test_schema_sql_enables_rls_on_every_table(scratch_schema):
+    conn = scratch_schema.conn
+    conn.execute(SCHEMA_SQL.read_text())
+
+    assert [rls_enabled(conn, t) for t in OWNED_TABLES] == [True, True, True]
+
+
+def test_migration_007_keeps_existing_rows_without_an_owner(scratch_schema):
+    conn = scratch_schema.conn
+    make_pre_007_db(conn)
+    job_id = conn.execute("INSERT INTO jobs (name, pay_type) VALUES ('Valet', 'hourly') RETURNING id").fetchone()["id"]
+    conn.execute("INSERT INTO shifts (job_id, shift_date, planned_minutes) VALUES (%s, '2026-12-14', 60)", (job_id,))
+    conn.execute("INSERT INTO events (title, event_date, start_time, planned_minutes) VALUES ('Study', '2026-12-15', '18:00', 60)")
+
+    conn.execute(MIGRATION_007.read_text())
+
+    assert conn.execute("SELECT user_id FROM jobs").fetchall() == [{"user_id": None}]
+    assert conn.execute("SELECT user_id FROM events").fetchall() == [{"user_id": None}]
+    assert conn.execute("SELECT count(*) AS n FROM shifts").fetchone()["n"] == 1
+
+
+@pytest.mark.parametrize("table", ["jobs", "events"])
+def test_owner_must_be_a_real_user_and_deleting_the_user_deletes_their_rows(scratch_schema, table):
+    conn = scratch_schema.conn
+    conn.execute(SCHEMA_SQL.read_text())
+    user = "11111111-1111-1111-1111-111111111111"
+    insert = {
+        "jobs": "INSERT INTO jobs (name, pay_type, user_id) VALUES ('X', 'hourly', %s)",
+        "events": "INSERT INTO events (title, event_date, start_time, planned_minutes, user_id) VALUES ('X', '2026-12-15', '18:00', 60, %s)",
+    }[table]
+
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        conn.execute(insert, (user,))
+
+    conn.execute("INSERT INTO auth.users (id) VALUES (%s)", (user,))
+    conn.execute(insert, (user,))
+    conn.execute("DELETE FROM auth.users WHERE id = %s", (user,))
+    assert conn.execute(f"SELECT count(*) AS n FROM {table}").fetchone()["n"] == 0

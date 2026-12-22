@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from psycopg import sql
 from psycopg.rows import dict_row
 
+from auth_stub import AUTH_STUB_SQL
 from db_guard import UnsafeTestDatabaseUrl, ensure_safe_test_db_url
 from main import app, get_db
 
@@ -53,6 +54,7 @@ def _schema(test_db_url):
         # connection attempt. Without a timeout the run would hang instead of
         # telling you to start Docker.
         with psycopg.connect(test_db_url, autocommit=True, connect_timeout=5) as conn:
+            conn.execute(AUTH_STUB_SQL)
             conn.execute("DROP SCHEMA public CASCADE")
             conn.execute("CREATE SCHEMA public")
             conn.execute(schema)
@@ -178,6 +180,7 @@ def scratch_schema(test_db_url):
     """
     name = f"scratch_{uuid.uuid4().hex[:8]}"
     with psycopg.connect(test_db_url, autocommit=True, row_factory=dict_row) as conn:
+        conn.execute(AUTH_STUB_SQL)
         conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(name)))
         conn.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(name)))
         try:

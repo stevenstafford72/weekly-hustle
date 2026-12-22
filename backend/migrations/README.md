@@ -39,3 +39,4 @@ Run it after every migration and before a release.
 | 004 | `004_jobs_drop_is_hustle.sql` | Drops `jobs.is_hustle` (salary is `pay_type = 'salary'`); former main jobs get `color = NULL` (Plain) | 2026-12-21 (drift check clean) | pending | #57 |
 | 005 | `005_create_events.sql` | Creates the `events` table (blocked time: title, date, start time, length, color, notes) and an index on `event_date` | 2026-12-21 (drift check clean) | pending | #76 |
 | 006 | `006_add_usual_hours.sql` | Adds `jobs.usual_start` and `jobs.usual_end` (a salary job's usual hours) with checks: both set or both empty, and different | pending | pending | #85 |
+| 007 | `007_add_user_id.sql` | Adds nullable `user_id` (to `auth.users`, cascade) on `jobs` and `events`, two indexes, and row level security (no policies) on `jobs`, `shifts`, `events` | pending | pending | #88 |

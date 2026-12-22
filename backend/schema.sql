@@ -9,6 +9,7 @@ CREATE TABLE jobs (
     notes TEXT DEFAULT '',
     usual_start TIME,
     usual_end TIME,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT jobs_usual_hours_pair_check CHECK ((usual_start IS NULL) = (usual_end IS NULL)),
     CONSTRAINT jobs_usual_hours_differ_check CHECK (usual_start <> usual_end)
@@ -39,7 +40,17 @@ CREATE TABLE events (
     planned_minutes INT NOT NULL CHECK (planned_minutes > 0),
     color TEXT,
     notes TEXT NOT NULL DEFAULT '',
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE INDEX events_event_date_idx ON events (event_date);
+CREATE INDEX jobs_user_id_idx ON jobs (user_id);
+CREATE INDEX events_user_id_event_date_idx ON events (user_id, event_date);
+
+-- Row level security with no policies: the Supabase Data API can read nothing.
+-- The backend connects as the table owner and is not affected. Not covered by
+-- schema_check.py; check the "RLS enabled" badge in the Supabase table editor.
+ALTER TABLE jobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE shifts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE events ENABLE ROW LEVEL SECURITY;
