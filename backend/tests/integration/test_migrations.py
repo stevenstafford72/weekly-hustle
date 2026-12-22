@@ -46,7 +46,7 @@ MIGRATION_003 = BACKEND / "migrations" / "003_jobs_hourly_rate_constraints.sql"
 
 def make_drifted_db(conn, name):
     """Build schema.sql, then break it the way prod is broken. Returns the schema.sql snapshot."""
-    conn.execute(SCHEMA_SQL.read_text())
+    load_schema(conn)
     expected = schema_check.snapshot(conn, name)
     # prod: FK with a different name and no CASCADE; plain numeric; no CHECK
     conn.execute("ALTER TABLE shifts DROP CONSTRAINT shifts_job_id_fkey")
@@ -128,6 +128,17 @@ def test_migration_003_rejects_a_negative_rate_afterwards(scratch_schema):
     raise AssertionError("a negative hourly_rate was accepted")
 
 
+def load_schema(conn):
+    """schema.sql, with user_id made nullable again, as it is before migration 008.
+
+    The tests of migrations 001-007 insert rows without an owner; only the 008
+    tests (and the drift tests) use schema.sql exactly as written.
+    """
+    conn.execute(SCHEMA_SQL.read_text())
+    conn.execute("ALTER TABLE jobs ALTER COLUMN user_id DROP NOT NULL")
+    conn.execute("ALTER TABLE events ALTER COLUMN user_id DROP NOT NULL")
+
+
 # --- 004: drop jobs.is_hustle ---------------------------------------------------
 
 MIGRATION_004 = BACKEND / "migrations" / "004_jobs_drop_is_hustle.sql"
@@ -135,7 +146,7 @@ MIGRATION_004 = BACKEND / "migrations" / "004_jobs_drop_is_hustle.sql"
 
 def make_pre_004_db(conn):
     """schema.sql with the is_hustle column put back, as dev and prod have it today."""
-    conn.execute(SCHEMA_SQL.read_text())
+    load_schema(conn)
     conn.execute("ALTER TABLE jobs ADD COLUMN is_hustle BOOLEAN NOT NULL DEFAULT TRUE")
 
 
@@ -180,7 +191,7 @@ MIGRATION_005 = BACKEND / "migrations" / "005_create_events.sql"
 def test_migration_005_builds_the_table_schema_sql_describes_and_is_rerunnable(scratch_schema):
     # Arrange: the expected shape, from schema.sql
     conn = scratch_schema.conn
-    conn.execute(SCHEMA_SQL.read_text())
+    load_schema(conn)
     expected = schema_check.snapshot(conn, scratch_schema.name)
     conn.execute("DROP TABLE events")
 
@@ -197,7 +208,7 @@ def test_migration_005_builds_the_table_schema_sql_describes_and_is_rerunnable(s
 def test_migration_005_keeps_existing_jobs_and_shifts(scratch_schema):
     # Arrange: the database as it is before 005
     conn = scratch_schema.conn
-    conn.execute(SCHEMA_SQL.read_text())
+    load_schema(conn)
     conn.execute("DROP TABLE events")
     job_id = conn.execute("INSERT INTO jobs (name, pay_type) VALUES ('Valet', 'hourly') RETURNING id").fetchone()["id"]
     conn.execute("INSERT INTO shifts (job_id, shift_date, planned_minutes) VALUES (%s, '2026-12-14', 60)", (job_id,))
@@ -218,7 +229,7 @@ def test_migration_005_keeps_existing_jobs_and_shifts(scratch_schema):
 def test_events_table_rejects_invalid_rows(scratch_schema, values):
     # Arrange
     conn = scratch_schema.conn
-    conn.execute(SCHEMA_SQL.read_text())
+    load_schema(conn)
 
     # Act / Assert
     with pytest.raises(psycopg.errors.IntegrityError):
@@ -232,7 +243,7 @@ MIGRATION_006 = BACKEND / "migrations" / "006_add_usual_hours.sql"
 
 def make_pre_006_db(conn):
     """schema.sql without the usual-hours columns, as dev and prod have it before 006."""
-    conn.execute(SCHEMA_SQL.read_text())
+    load_schema(conn)
     expected = schema_check.snapshot(conn, conn.execute("SELECT current_schema() AS s").fetchone()["s"])
     conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_usual_hours_pair_check")
     conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_usual_hours_differ_check")
@@ -268,7 +279,7 @@ def test_migration_006_keeps_existing_jobs_with_empty_usual_hours(scratch_schema
 @pytest.mark.parametrize("values", ["'08:00', NULL", "NULL, '16:00'", "'08:00', '08:00'"], ids=["start only", "end only", "equal"])
 def test_jobs_table_rejects_invalid_usual_hours(scratch_schema, values):
     conn = scratch_schema.conn
-    conn.execute(SCHEMA_SQL.read_text())
+    load_schema(conn)
 
     with pytest.raises(psycopg.errors.CheckViolation):
         conn.execute(f"INSERT INTO jobs (name, pay_type, usual_start, usual_end) VALUES ('X', 'salary', {values})")
@@ -282,7 +293,7 @@ OWNED_TABLES = ("jobs", "shifts", "events")
 
 def make_pre_007_db(conn):
     """schema.sql without owners or RLS, as dev and prod have it before 007."""
-    conn.execute(SCHEMA_SQL.read_text())
+    load_schema(conn)
     expected = schema_check.snapshot(conn, conn.execute("SELECT current_schema() AS s").fetchone()["s"])
     for table in OWNED_TABLES:
         conn.execute(f"ALTER TABLE {table} DISABLE ROW LEVEL SECURITY")
@@ -312,7 +323,7 @@ def test_migration_007_matches_schema_sql_enables_rls_and_is_rerunnable(scratch_
 
 def test_schema_sql_enables_rls_on_every_table(scratch_schema):
     conn = scratch_schema.conn
-    conn.execute(SCHEMA_SQL.read_text())
+    load_schema(conn)
 
     assert [rls_enabled(conn, t) for t in OWNED_TABLES] == [True, True, True]
 
@@ -334,7 +345,7 @@ def test_migration_007_keeps_existing_rows_without_an_owner(scratch_schema):
 @pytest.mark.parametrize("table", ["jobs", "events"])
 def test_owner_must_be_a_real_user_and_deleting_the_user_deletes_their_rows(scratch_schema, table):
     conn = scratch_schema.conn
-    conn.execute(SCHEMA_SQL.read_text())
+    load_schema(conn)
     user = "11111111-1111-1111-1111-111111111111"
     insert = {
         "jobs": "INSERT INTO jobs (name, pay_type, user_id) VALUES ('X', 'hourly', %s)",
@@ -348,3 +359,68 @@ def test_owner_must_be_a_real_user_and_deleting_the_user_deletes_their_rows(scra
     conn.execute(insert, (user,))
     conn.execute("DELETE FROM auth.users WHERE id = %s", (user,))
     assert conn.execute(f"SELECT count(*) AS n FROM {table}").fetchone()["n"] == 0
+
+
+# --- 008: user_id becomes required ----------------------------------------------
+
+MIGRATION_008 = BACKEND / "migrations" / "008_require_user_id.sql"
+USER = "11111111-1111-1111-1111-111111111111"
+
+
+def make_pre_008_db(conn):
+    """schema.sql with owners optional, as dev and prod have it after 007."""
+    load_schema(conn)
+    conn.execute("INSERT INTO auth.users (id) VALUES (%s) ON CONFLICT DO NOTHING", (USER,))
+
+
+def test_migration_008_matches_schema_sql_and_is_rerunnable(scratch_schema):
+    conn = scratch_schema.conn
+    conn.execute(SCHEMA_SQL.read_text())
+    expected = schema_check.snapshot(conn, scratch_schema.name)
+    conn.execute("ALTER TABLE jobs ALTER COLUMN user_id DROP NOT NULL")
+    conn.execute("ALTER TABLE events ALTER COLUMN user_id DROP NOT NULL")
+
+    for _ in range(2):
+        conn.execute(MIGRATION_008.read_text())
+
+    assert schema_check.diff(expected, schema_check.snapshot(conn, scratch_schema.name)) == []
+
+
+def test_migration_008_refuses_while_any_job_or_event_has_no_owner_and_changes_nothing(scratch_schema):
+    conn = scratch_schema.conn
+    make_pre_008_db(conn)
+    conn.execute("INSERT INTO jobs (name, pay_type, user_id) VALUES ('Mine', 'hourly', %s)", (USER,))
+    conn.execute("INSERT INTO events (title, event_date, start_time, planned_minutes) VALUES ('Orphan', '2026-12-15', '18:00', 60)")
+
+    with pytest.raises(psycopg.errors.RaiseException, match="1 job/event row"):
+        conn.execute(MIGRATION_008.read_text())
+
+    nullable = conn.execute(
+        "SELECT table_name FROM information_schema.columns "
+        "WHERE table_schema = current_schema() AND column_name = 'user_id' AND is_nullable = 'YES' ORDER BY 1"
+    ).fetchall()
+    assert [r["table_name"] for r in nullable] == ["events", "jobs"]
+
+
+def test_migration_008_succeeds_once_every_row_is_claimed_and_keeps_the_rows(scratch_schema):
+    conn = scratch_schema.conn
+    make_pre_008_db(conn)
+    conn.execute("INSERT INTO jobs (name, pay_type) VALUES ('Old job', 'hourly')")
+    conn.execute("INSERT INTO events (title, event_date, start_time, planned_minutes) VALUES ('Old event', '2026-12-15', '18:00', 60)")
+    conn.execute("UPDATE jobs SET user_id = %s WHERE user_id IS NULL", (USER,))
+    conn.execute("UPDATE events SET user_id = %s WHERE user_id IS NULL", (USER,))
+
+    conn.execute(MIGRATION_008.read_text())
+
+    assert conn.execute("SELECT count(*) AS n FROM jobs").fetchone()["n"] == 1
+    assert conn.execute("SELECT count(*) AS n FROM events").fetchone()["n"] == 1
+    with pytest.raises(psycopg.errors.NotNullViolation):
+        conn.execute("INSERT INTO jobs (name, pay_type) VALUES ('No owner', 'hourly')")
+
+
+def test_schema_sql_requires_an_owner(scratch_schema):
+    conn = scratch_schema.conn
+    conn.execute(SCHEMA_SQL.read_text())
+
+    with pytest.raises(psycopg.errors.NotNullViolation):
+        conn.execute("INSERT INTO events (title, event_date, start_time, planned_minutes) VALUES ('X', '2026-12-15', '18:00', 60)")

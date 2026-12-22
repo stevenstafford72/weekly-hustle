@@ -9,7 +9,7 @@ CREATE TABLE jobs (
     notes TEXT DEFAULT '',
     usual_start TIME,
     usual_end TIME,
-    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT jobs_usual_hours_pair_check CHECK ((usual_start IS NULL) = (usual_end IS NULL)),
     CONSTRAINT jobs_usual_hours_differ_check CHECK (usual_start <> usual_end)
@@ -40,7 +40,7 @@ CREATE TABLE events (
     planned_minutes INT NOT NULL CHECK (planned_minutes > 0),
     color TEXT,
     notes TEXT NOT NULL DEFAULT '',
-    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
