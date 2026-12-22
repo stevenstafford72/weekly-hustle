@@ -344,3 +344,22 @@
     font-size: 15px;
   }
 }
+
+/* Phone: a wide dashed "+ Add" button under the day's cards */
+@media (max-width: 600px) {
+  .day-add {
+    margin-top: 8px;
+  }
+
+  .day-add-btn {
+    height: 52px;
+    border: 1px dashed var(--border-hover);
+    border-radius: 16px;
+    color: var(--text-muted);
+    font-size: 16px;
+  }
+
+  .day-add-word {
+    display: inline;
+  }
+}

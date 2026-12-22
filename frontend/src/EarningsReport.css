@@ -197,7 +197,7 @@
 
 /* Narrow screens: ring and hustle text on top, then the salary job, then the
    week total, each part on its own row. */
-@media (max-width: 760px) {
+@media (max-width: 600px) {
   .er-body {
     flex-wrap: wrap;
     gap: 24px;

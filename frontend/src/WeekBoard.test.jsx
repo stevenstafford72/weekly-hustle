@@ -69,3 +69,55 @@ describe("WeekBoard pop-up placement", () => {
     expect(columns(render()).some((c) => c.includes("is-open"))).toBe(false);
   });
 });
+
+describe("WeekBoard phone week strip", () => {
+  const friday = new Date("2026-12-18T12:00:00");
+  const outsideWeek = new Date("2027-01-20T12:00:00");
+  const stripButtons = (html) => [...html.matchAll(/<button[^>]*class="strip-day[^"]*"[^>]*>.*?<\/button>/g)].map((m) => m[0]);
+  const pressed = (html) => stripButtons(html).filter((b) => b.includes('aria-pressed="true"'));
+
+  it("has one button per day, Monday to Sunday", () => {
+    const buttons = stripButtons(render({ today: friday }));
+    expect(buttons).toHaveLength(7);
+    expect(buttons[0]).toContain(">Mon<");
+    expect(buttons[6]).toContain(">Sun<");
+  });
+
+  it("shows today when today is in the week", () => {
+    const html = render({ today: friday });
+    expect(pressed(html)).toHaveLength(1);
+    expect(pressed(html)[0]).toContain("Friday 18");
+    expect(html).toContain("Today, Friday");
+    expect(html.match(/column[^"]*is-shown/g)).toHaveLength(1);
+  });
+
+  it("shows Monday when today is in another week", () => {
+    const html = render({ today: outsideWeek });
+    expect(pressed(html)).toHaveLength(1);
+    expect(pressed(html)[0]).toContain("Monday 14");
+    expect(html).not.toContain("Today,");
+  });
+
+  it("draws a dot per card in the job's color, amber for an event", () => {
+    const fridayButton = stripButtons(render({ today: friday })).find((b) => b.includes("Friday 18"));
+    expect(fridayButton.match(/<i /g)).toHaveLength(3);
+    expect(fridayButton).toContain("strip-dot strip-dot--hustle");
+    expect(fridayButton).toContain("--hustle-fill:#4b4fd9");
+    expect(fridayButton).toContain("strip-dot strip-dot--event");
+    expect(fridayButton).toContain('class="strip-dot"'); // a plain job: the quiet dot
+  });
+
+  it("never draws more than three dots a day", () => {
+    const busy = [...shifts, ...[3, 4, 5].map((id) => ({ ...shifts[0], id: 20 + id }))];
+    const fridayButton = stripButtons(render({ today: friday, shifts: busy })).find((b) => b.includes("Friday 18"));
+    expect(fridayButton.match(/<i /g)).toHaveLength(3);
+    expect(fridayButton).toContain("6 planned");
+  });
+
+  it("says how much is planned that day, or that nothing is", () => {
+    const html = render({ today: friday });
+    expect(html).toContain("9h planned"); // 4h + 4h shifts and a 1h event
+    expect(html).toContain("1h 30m planned"); // Saturday's event
+    expect(html).toContain("Nothing planned");
+  });
+});

@@ -232,3 +232,149 @@
     border-radius: 16px;
   }
 }
+
+/* Phone (600px is the one phone breakpoint for every file): the week is a strip
+   of seven day buttons with one day shown under it, instead of seven lanes. */
+@media (max-width: 600px) {
+  .day-strip {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+    padding: 0 12px;
+  }
+
+  .strip-day {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    height: 70px;
+    padding: 9px 0 0;
+    border: 0;
+    border-radius: 16px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    letter-spacing: 0;
+    cursor: pointer;
+  }
+
+  .strip-name {
+    font-size: 12px;
+    line-height: 15px;
+    color: var(--text-muted);
+  }
+
+  .strip-date {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 23px;
+  }
+
+  .strip-day.is-today .strip-name,
+  .strip-day.is-today .strip-date {
+    color: var(--accent);
+  }
+
+  .strip-dots {
+    display: flex;
+    gap: 3px;
+    height: 6px;
+  }
+
+  .strip-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-muted);
+  }
+
+  .strip-dot--hustle {
+    background: var(--hustle-fill);
+  }
+
+  .strip-dot--event {
+    background: var(--event-fill);
+  }
+
+  /* the shown day: filled, with a white ring on its dots so they stay visible */
+  .strip-day[aria-pressed="true"] {
+    background: var(--accent-fill);
+  }
+
+  .strip-day[aria-pressed="true"] :is(.strip-name, .strip-date) {
+    color: #fff;
+  }
+
+  .strip-day[aria-pressed="true"] .strip-dot {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75);
+  }
+
+  .strip-day:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .board {
+    display: block;
+    padding: 0 16px;
+  }
+
+  /* only the shown day's lane, with no box around it */
+  .column,
+  .column.today {
+    display: none;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .column.is-shown {
+    display: block;
+  }
+
+  .day-header {
+    display: none;
+  }
+
+  .day-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 20px 2px 10px;
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  .day-busy {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+
+  .cards {
+    gap: 8px;
+  }
+
+  .card {
+    height: 66px;
+    gap: 1px;
+    padding: 0 16px;
+    border-radius: 16px;
+  }
+
+  .card-time {
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .card-job {
+    height: 24px;
+    font-size: 17px;
+    line-height: 24px;
+  }
+}

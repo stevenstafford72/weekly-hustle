@@ -7,6 +7,7 @@ import { cardKind, hustleCardVars } from "./hustleColor";
 import { DAY_NAMES, getWeekStart, toDateString } from "./week";
 import { dayItems, eventCardVars } from "./events";
 import { shortRange } from "./timeLabel";
+import { formatLength } from "./timePicker";
 
 // A card's time text; AM/PM sits in its own span so narrow lanes can hide it.
 // card-time--long marks labels with minutes on both ends (e.g. 10:30 – 12:30 PM).
@@ -27,16 +28,12 @@ function TimeText({ label }) {
   );
 }
 
-// Helper Function to get today's date as a string in the format YYYY-MM-DD
-function getToday() {
-  return toDateString(new Date());
-}
-
 export default function WeekBoard({
   shifts = [],
   events = [],
   jobs = [],
   weekOf = new Date(),
+  today = new Date(), // a prop so tests can pick the day
   onCreateShift,
   onDeleteShift,
   onCreateEvent,
@@ -46,9 +43,11 @@ export default function WeekBoard({
   // One pop-up open at a time: the date of the lane it is open in
   const [openDay, setOpenDay] = useState(null);
   const [toast, setToast] = useState(null); // { id, message, kind: "shift" | "event", itemId }
+  // Phone: the day shown under the week strip (the other six lanes are hidden)
+  const [pickedDay, setPickedDay] = useState(null);
 
   const monday = getWeekStart(weekOf);
-  const todayStr = getToday();
+  const todayStr = toDateString(today);
 
   const days = DAY_NAMES.map((name, i) => {
     const d = new Date(monday);
@@ -94,17 +93,55 @@ export default function WeekBoard({
 
 
 
-  return (
+  // The shown day is the one tapped, else today, else Monday (a week that is not this one)
+  const inWeek = (dateStr) => days.some((d) => d.dateStr === dateStr);
+  const shownDay = inWeek(pickedDay) ? pickedDay : inWeek(todayStr) ? todayStr : days[0].dateStr;
 
-    
+  return (
     <>
+      {/* Phone only (hidden by CSS above 600px): the week as seven buttons, up to
+          three dots each - the job's color, amber for an event */}
+      <div className="day-strip" role="group" aria-label="Pick a day">
+        {days.map((day) => (
+          <button
+            type="button"
+            key={day.dateStr}
+            aria-pressed={day.dateStr === shownDay}
+            className={`strip-day${day.dateStr === todayStr ? " is-today" : ""}`}
+            aria-label={`${day.label} ${day.date.getDate()}, ${day.items.length} planned`}
+            onClick={() => {
+              setPickedDay(day.dateStr);
+              setOpenDay(null);
+            }}
+          >
+            <span className="strip-name">{day.name}</span>
+            <span className="strip-date">{day.date.getDate()}</span>
+            <span className="strip-dots">
+              {day.items.slice(0, 3).map(({ kind, item }) => {
+                const look = kind === "event" ? "event" : cardKind(item);
+                return (
+                  <i
+                    key={`${kind}-${item.id}`}
+                    className={`strip-dot${look === "plain" ? "" : ` strip-dot--${look}`}`}
+                    style={look === "hustle" ? hustleCardVars(item.job_color) : undefined}
+                  />
+                );
+              })}
+            </span>
+          </button>
+        ))}
+      </div>
+
       <div className="board">
 
-        {days.map((weekOf, index) => (
+        {days.map((weekOf, index) => {
+          const planned = weekOf.items.reduce((sum, { item }) => sum + Number(item.planned_minutes || 0), 0);
+          return (
           <div
             className={[
               "column",
               weekOf.dateStr === todayStr && "today",
+              weekOf.dateStr === shownDay && "is-shown", // phone: the only lane visible
               // an open pop-up rises above the lanes next to it
               openDay === weekOf.dateStr && "is-open",
               // Fri-Sun pop-ups open to the left, so they never run off the screen
@@ -117,6 +154,11 @@ export default function WeekBoard({
             <div className="day-header">
               <div className="day-name">{weekOf.dateStr === todayStr ? "Today" : weekOf.name}</div>
               <div className="day-date">{weekOf.date.getDate()}</div>
+            </div>
+
+            <div className="day-heading">
+              <span>{weekOf.dateStr === todayStr ? `Today, ${weekOf.label}` : weekOf.label}</span>
+              <span className="day-busy">{planned ? `${formatLength(planned)} planned` : "Nothing planned"}</span>
             </div>
 
             <div className="cards">
@@ -168,9 +210,9 @@ export default function WeekBoard({
               onAdded={({ message, kind, id }) => setToast({ id: Date.now(), message, kind, itemId: id })}
             />
 
-            </div>
-        
-        ))}  
+          </div>
+          );
+        })}
       </div>
       {toast && (
         <UndoToast
