@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
+import Logo from "./Logo";
 import SettingsMenu from "./SettingsMenu";
 import { signOut } from "./supabase";
 import ManageHustlesPortal from "./ManageHustlesPortal";
@@ -129,6 +130,7 @@ function App({ email }) {
     <div className="app">
       <header className="app-header">
         <div className="header-left">
+          <Logo className="app-logo" />
           <div className="title-group">
             <h1 className="app-title">Weekly Hustle</h1>
             <h2 className="week-range-mobile">{formatWeekRange(start, end)}</h2>
