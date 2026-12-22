@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.middleware.cors import CORSMiddleware
+from psycopg import sql
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -146,6 +147,45 @@ class ShiftCreate(BaseModel):
 
 class Shift(ShiftCreate):
     id: int
+
+
+# The columns PATCH /shifts/{id} may change. job_id is not one of them: a shift
+# never moves to another job. Also the only names that ever reach the SQL below.
+SHIFT_UPDATE_COLUMNS = (
+    "shift_date", "start_time", "end_time", "planned_minutes",
+    "actual_minutes", "pay_amount", "tips", "status",
+)
+
+
+class ShiftUpdate(BaseModel):
+    """A partial change to a shift: only the fields sent are changed.
+
+    Same constraints as ShiftCreate. A field sent as null is cleared, except the
+    columns that are NOT NULL in schema.sql, which can't be cleared.
+    """
+
+    shift_date: date | None = None
+    start_time: time | None = None
+    end_time: time | None = None
+    planned_minutes: int | None = Field(default=None, gt=0)
+    actual_minutes: int | None = Field(default=None, ge=0)
+    pay_amount: Decimal | None = Field(default=None, ge=0)
+    tips: Decimal | None = Field(default=None, ge=0)
+    status: Literal["planned", "completed", "cancelled"] | None = None
+
+    @model_validator(mode="after")
+    def _valid_change(self):
+        sent = self.model_fields_set
+        if not sent:
+            raise ValueError("Send at least one field to change")
+        for name in ("shift_date", "planned_minutes", "tips", "status"):
+            if name in sent and getattr(self, name) is None:
+                raise ValueError(f"{name} cannot be empty")
+        # Mirrors schema.sql: CHECK ((start_time IS NULL) = (end_time IS NULL)).
+        # The two change together, so a one-sided change can't break the pairing.
+        if ("start_time" in sent) != ("end_time" in sent) or (self.start_time is None) != (self.end_time is None):
+            raise ValueError("start_time and end_time must be changed together, both set or both empty")
+        return self
 
 
 class EventCreate(BaseModel):
@@ -330,6 +370,30 @@ def delete_shift(shift_id: int, conn: DbConn, user: CurrentUser):
     if row is None:
         raise HTTPException(status_code=404, detail="Shift not found")
     return {"deleted": row["id"]}
+
+
+@app.patch("/shifts/{shift_id}", response_model=Shift)
+def update_shift(shift_id: int, changes: ShiftUpdate, conn: DbConn, user: CurrentUser):
+    values = changes.model_dump(exclude_unset=True)
+    # Column names come from the model's own fields; this makes that explicit.
+    assert set(values) <= set(SHIFT_UPDATE_COLUMNS)
+    assignments = sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(column)) for column in values)
+    # Joined to jobs so a shift is only found through its owner: someone else's is a 404.
+    row = conn.execute(
+        sql.SQL(
+            """
+            UPDATE shifts s SET {assignments}
+            FROM jobs j
+            WHERE s.id = %s AND j.id = s.job_id AND j.user_id = %s
+            RETURNING s.id, s.job_id, s.shift_date, s.start_time, s.end_time, s.planned_minutes,
+                      s.actual_minutes, s.pay_amount, s.tips, s.status
+            """
+        ).format(assignments=assignments),
+        [*values.values(), shift_id, user],
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Shift not found")
+    return row
 
 
 @app.post("/events", response_model=Event, status_code=201)

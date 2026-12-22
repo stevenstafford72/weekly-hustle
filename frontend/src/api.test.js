@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createEvent, createJob, createShift, deleteEvent, getEvents, getLastShift, getWeeklySummary, updateEvent } from "./api";
+import { createEvent, createJob, createShift, deleteEvent, getEvents, getLastShift, getWeeklySummary, updateEvent, updateShift } from "./api";
 
 // The real client needs project keys; tests control the session instead.
 const auth = vi.hoisted(() => ({ getSession: vi.fn(), signOut: vi.fn() }));
@@ -134,6 +134,27 @@ describe("events", () => {
   ])("%s throws when the request fails", async (_name, call) => {
     stubFetch({ ok: false, status: 422 });
     await expect(call()).rejects.toThrow("422");
+  });
+});
+
+describe("updateShift", () => {
+  const changes = { start_time: "10:30", end_time: "14:30", planned_minutes: 240 };
+
+  it("sends only the changes as a PATCH to /shifts/{id} and returns the saved shift", async () => {
+    const saved = { id: 7, ...changes };
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => saved });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(updateShift(7, changes)).resolves.toEqual(saved);
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/shifts\/7$/);
+    expect(options.method).toBe("PATCH");
+    expect(JSON.parse(options.body)).toEqual(changes);
+  });
+
+  it("throws on a 404, so the panel can say it could not save", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 404 }));
+    await expect(updateShift(7, changes)).rejects.toThrow("404");
   });
 });
 

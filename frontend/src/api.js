@@ -57,6 +57,12 @@ export async function getShifts(start, end) {
     return request(`/weekly-shifts?${params.toString()}`);
 }
 
+// Changes only the fields given (start_time, end_time, planned_minutes, ...).
+// 404 for a shift that isn't the signed-in user's.
+export function updateShift(id, changes) {
+    return request(`/shifts/${id}`, { method: "PATCH", body: changes });
+}
+
 export function deleteShift(id) {
     return request(`/shifts/${id}`, { method: "DELETE" });
 }

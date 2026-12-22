@@ -1,38 +1,21 @@
 import WeekBoard from "./WeekBoard";
 import { useState, useEffect, useMemo } from "react";
-import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
+import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, deleteShift, updateShift, updateEvent, createJob, deleteJob, updateJob } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Logo from "./Logo";
 import SettingsMenu from "./SettingsMenu";
 import { signOut } from "./supabase";
 import ManageHustlesPortal from "./ManageHustlesPortal";
 import { getWeekRange, toDateString } from "./week";
+import { toHHMM } from "./timePicker";
 import EarningsReport from "./EarningsReport";
 import TimeReport from "./TimeReport";
+import WeekRange from "./WeekRange";
 import { weekHours } from "./time";
 import { sampleScenario, sampleStatus, sampleSummary } from "./earnings";
 
 import "./App.css";
 
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-// Turns "2026-10-19", "2026-10-25" into "Oct 19 – 25, 2026"
-function formatWeekRange(start, end) {
-  const [startYear, startMonth, startDay] = start.split("-").map(Number);
-  const [endYear, endMonth, endDay] = end.split("-").map(Number);
-
-  const startText = `${MONTHS[startMonth - 1]} ${startDay}`;
-  // Only repeat the month if the week crosses into a new one
-  const endText = startMonth === endMonth
-    ? endDay
-    : `${MONTHS[endMonth - 1]} ${endDay}`;
-
-  if (startYear !== endYear) {
-    return `${startText} ${startYear} – ${endText}, ${endYear}`;
-  }
-  return `${startText} – ${endText}, ${endYear}`;
-}
 
 function App({ email }) {
   const [shifts, setShifts] = useState([]);
@@ -106,6 +89,28 @@ function App({ email }) {
       setEvents(await getEvents(start, end));
     }
   }
+  // A card's pop-up saved new hours. A shift changes only its times (pay, tips
+  // and status stay as they are); an event is sent whole, as PUT /events wants.
+  async function handleEditItem(kind, item, startMin, length) {
+    if (kind === "event") {
+      await updateEvent(item.id, {
+        title: item.title,
+        event_date: item.event_date,
+        start_time: toHHMM(startMin),
+        planned_minutes: length,
+        color: item.color ?? null,
+        notes: item.notes ?? "",
+      });
+      setEvents(await getEvents(start, end));
+    } else {
+      await updateShift(item.id, {
+        start_time: toHHMM(startMin),
+        end_time: toHHMM(startMin + length),
+        planned_minutes: length,
+      });
+      setShifts(await getShifts(start, end));
+    }
+  }
   async function handleCreateJobs(job) {
     const saved = await createJob(job);
     const updated = await getJobs();
@@ -132,20 +137,17 @@ function App({ email }) {
           <Logo className="app-logo" />
           <div className="title-group">
             <h1 className="app-title">Weekly Hustle</h1>
-            <h2 className="week-range-mobile">{formatWeekRange(start, end)}</h2>
+            <h2 className="week-range-mobile"><WeekRange start={start} end={end} /></h2>
           </div>
           <nav className="app-tabs" aria-label="Main">
             <button className="app-tab app-tab-active" aria-current="page">Week</button>
-            {/* Placeholders until the other pages are decided */}
-            <button className="app-tab" disabled>Tab 2</button>
-            <button className="app-tab" disabled>Tab 3</button>
           </nav>
         </div>
         <div className="header-right">
           <div className="week-navigation">
-            <button className="week-navigation-button" onClick={weekStart}><ArrowLeft /></button>
-            <h2 className="week-range-desktop">{formatWeekRange(start, end)}</h2>
-            <button className="week-navigation-button" onClick={weekEnd}><ArrowRight /></button>
+            <button className="week-navigation-button" aria-label="Previous week" onClick={weekStart}><ArrowLeft /></button>
+            <h2 className="week-range-desktop"><WeekRange start={start} end={end} /></h2>
+            <button className="week-navigation-button" aria-label="Next week" onClick={weekEnd}><ArrowRight /></button>
           </div>
           <SettingsMenu email={email} onManageHustles={() => setShowManageHustles(true)} onSignOut={signOut} />
         </div>
@@ -161,6 +163,7 @@ function App({ email }) {
         onCreateEvent={handleCreateEvent}
         onDeleteEvent={handleDeleteEvent}
         onCreateJob={handleCreateJobs}
+        onEditItem={handleEditItem}
       />
       {showManageHustles && (
         <ManageHustlesPortal
