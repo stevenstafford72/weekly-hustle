@@ -38,6 +38,12 @@ Tests (from `backend/`, pytest config in `pytest.ini`):
 - `frontend/src/api.js` holds all fetch calls to the backend. `App.jsx` composes `WeekBoard` (weekly grid; each day lane ends in `DayAdd`, the + pop-up that adds a shift or an event, with `UndoToast`), `SettingsMenu` (gear in the header; opens `ManageHustlesPortal`), each with a sibling CSS file. `AddShiftPortal` is no longer reachable from the UI.
 - Theming: all colors are CSS variables in `frontend/src/index.css` (`:root[data-theme="dark"|"light"]`); components must use them, never hardcode colors. `index.html` sets `data-theme` before first paint, `theme.js` holds the logic (saved choice > OS setting, View Transitions reveal with an ink-blob mask; `REVEAL_STYLE` switches back to a circle), and `ThemeToggle.jsx` is the header button. Job colors are stored in the DB and are the one exception.
 
+## Auth
+
+- Sign-in is Supabase Auth. The browser sends its access token as `Authorization: Bearer ...`; `get_current_user` in `backend/main.py` verifies it against the project's public keys (`SUPABASE_URL` + `/auth/v1/.well-known/jwks.json`, no secret on the backend) and returns the user's UUID. Missing or bad token = 401. Every endpoint except `/` takes `user: CurrentUser` and scopes its SQL to `user_id` (shifts through their job). Someone else's row is a 404, never a 403.
+- `jobs.user_id` and `events.user_id` point at `auth.users`; shifts belong to their job. Row level security is on for all three tables with no policies, so the Supabase Data API reads nothing; the backend connects as the table owner. New tables need the same.
+- Tests: `client` overrides `get_current_user` (signed in as `USER_A`; change `signed_in["user"]` to act as `USER_B`); `anonymous_client` uses the real check. `tests/auth_stub.py` creates a stand-in `auth.users` in the Docker test DB. `tests/unit/test_auth.py` covers the real token check with locally signed tokens.
+
 ## Schema changes
 
 - Every change is a `backend/migrations/NNN_description.sql` file plus the matching `schema.sql` update and a row in the log in `backend/migrations/README.md` (tests enforce all three). Read that README for the convention and the dev-then-prod workflow.

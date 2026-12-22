@@ -48,13 +48,12 @@ def test_create_shift_stores_it_on_that_day(client, db, shift_body):
     assert stored == {"d": "2026-12-18", "s": "17:00:00", "e": "21:00:00"}
 
 
-def test_create_shift_for_a_missing_job_is_rejected_and_stores_nothing(client, db):
-    # The foreign key rejects it; the test client re-raises server errors
+def test_create_shift_for_a_missing_job_is_a_404_and_stores_nothing(client, db):
     body = {"job_id": 999, "shift_date": "2026-12-18", "planned_minutes": 60}
 
-    with pytest.raises(psycopg.errors.ForeignKeyViolation):
-        client.post("/shifts", json=body)
+    response = client.post("/shifts", json=body)
 
+    assert response.status_code == 404
     assert count_shifts(db) == 0
 
 
