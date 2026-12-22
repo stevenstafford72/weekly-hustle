@@ -1,8 +1,11 @@
 import WeekBoard from "./WeekBoard";
 import { useState, useEffect, useMemo } from "react";
-import { getJobs, getShifts, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
+import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, deleteShift, createJob, deleteJob, updateJob } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import ThemeToggle from "./ThemeToggle";
+import Logo from "./Logo";
+import SettingsMenu from "./SettingsMenu";
+import { signOut } from "./supabase";
+import ManageHustlesPortal from "./ManageHustlesPortal";
 import { getWeekRange, toDateString } from "./week";
 import EarningsReport from "./EarningsReport";
 import TimeReport from "./TimeReport";
@@ -31,9 +34,13 @@ function formatWeekRange(start, end) {
   return `${startText} – ${endText}, ${endYear}`;
 }
 
-function App() {
+function App({ email }) {
   const [shifts, setShifts] = useState([]);
   const [jobs, setJobs] = useState([]);
+  // Blocked time for the shown week. Only the board uses it: the reports
+  // get shifts only, so events never change money or work hours.
+  const [events, setEvents] = useState([]);
+  const [showManageHustles, setShowManageHustles] = useState(false);
   const [weekRange, setWeekRange] = useState(getWeekRange());
   // start date of the week whose shifts are in `shifts`; differs while loading
   const [loadedStart, setLoadedStart] = useState(null);
@@ -65,22 +72,45 @@ function App() {
       getShifts(start, end)
         .then(setShifts)
         .finally(() => setLoadedStart(start));
+      // Events load on their own, so a failure here can't hide the shifts
+      getEvents(start, end)
+        .then(setEvents)
+        .catch(() => setEvents([]));
     }, [start, end]);
 
   async function handleCreateShift(shift) {
-    await createShift(shift);
+    const saved = await createShift(shift);
     const updated = await getShifts(start, end);
     setShifts(updated);
+    return saved;
   }
   async function handleDeleteShift(shift) {
-    await deleteShift(shift);
-    const updated = await getShifts(start, end);
-    setShifts(updated);
+    try {
+      await deleteShift(shift);
+    } finally {
+      // refetch even if it was already gone, so the board matches the database
+      const updated = await getShifts(start, end);
+      setShifts(updated);
+    }
+  }
+  async function handleCreateEvent(event) {
+    const saved = await createEvent(event);
+    setEvents(await getEvents(start, end));
+    return saved;
+  }
+  async function handleDeleteEvent(id) {
+    try {
+      await deleteEvent(id);
+    } finally {
+      // refetch even if it was already gone, so the board matches the database
+      setEvents(await getEvents(start, end));
+    }
   }
   async function handleCreateJobs(job) {
-    await createJob(job);
+    const saved = await createJob(job);
     const updated = await getJobs();
     setJobs(updated);
+    return saved;
   }
   async function handleUpdateJobs(id, job){
     await updateJob(id, job);
@@ -99,6 +129,7 @@ function App() {
     <div className="app">
       <header className="app-header">
         <div className="header-left">
+          <Logo className="app-logo" />
           <div className="title-group">
             <h1 className="app-title">Weekly Hustle</h1>
             <h2 className="week-range-mobile">{formatWeekRange(start, end)}</h2>
@@ -116,20 +147,30 @@ function App() {
             <h2 className="week-range-desktop">{formatWeekRange(start, end)}</h2>
             <button className="week-navigation-button" onClick={weekEnd}><ArrowRight /></button>
           </div>
-          <ThemeToggle />
+          <SettingsMenu email={email} onManageHustles={() => setShowManageHustles(true)} onSignOut={signOut} />
         </div>
       </header>
 
       <WeekBoard
         weekOf={new Date(weekRange.start + "T00:00:00")}
         shifts={shifts}
+        events={events}
         jobs={jobs}
         onCreateShift={handleCreateShift}
         onDeleteShift={handleDeleteShift}
+        onCreateEvent={handleCreateEvent}
+        onDeleteEvent={handleDeleteEvent}
         onCreateJob={handleCreateJobs}
-        onDeleteJob={handleDeleteJobs}
-        onUpdateJob={handleUpdateJobs}
-/>
+      />
+      {showManageHustles && (
+        <ManageHustlesPortal
+          jobs={jobs}
+          onCreateJob={handleCreateJobs}
+          onUpdateJob={handleUpdateJobs}
+          onDeleteJob={handleDeleteJobs}
+          onClose={() => setShowManageHustles(false)}
+        />
+      )}
       <div className="reports">
         <EarningsReport
           summary={summary}

@@ -1,8 +1,11 @@
 
+import { useState } from "react";
 import "./WeekBoard.css";
-import HustleActions from "./HustleActions";
+import DayAdd from "./DayAdd";
+import UndoToast from "./UndoToast";
 import { cardKind, hustleCardVars } from "./hustleColor";
 import { DAY_NAMES, getWeekStart, toDateString } from "./week";
+import { dayItems, eventCardVars, eventEnd } from "./events";
 
 // Helper Function to format a time string (HH:MM) into a 12-hour format with am/pm
 function formatTime(t) {
@@ -24,14 +27,19 @@ function getToday() {
 
 export default function WeekBoard({
   shifts = [],
+  events = [],
   jobs = [],
   weekOf = new Date(),
   onCreateShift,
   onDeleteShift,
+  onCreateEvent,
+  onDeleteEvent,
   onCreateJob,
-  onDeleteJob,
-  onUpdateJob
 }) {
+  // One pop-up open at a time: the date of the lane it is open in
+  const [openDay, setOpenDay] = useState(null);
+  const [toast, setToast] = useState(null); // { id, message, kind: "shift" | "event", itemId }
+
   const monday = getWeekStart(weekOf);
   const todayStr = getToday();
 
@@ -48,6 +56,9 @@ export default function WeekBoard({
           b.start_time ?? "99"
         )
       );
+
+    // Shifts and events in one lane, earliest first. Only shifts feed the totals below.
+    const items = dayItems(dayShifts, events, dateStr);
 
     const totalMinutes = dayShifts.reduce(
       (sum, s) => sum + Number(s.planned_minutes || 0),
@@ -67,8 +78,10 @@ export default function WeekBoard({
       date: d,
       dateStr,
       shifts: dayShifts,
+      items,
       totalMinutes,
       totalPay,
+      label: d.toLocaleDateString(undefined, { weekday: "long" }),
     };
   });
 
@@ -98,12 +111,34 @@ export default function WeekBoard({
             </div>
 
             <div className="cards">
-              {weekOf.shifts.map((s) => {
+              {weekOf.items.map(({ kind, item: s }) => {
+                if (kind === "event") {
+                  return (
+                    <div className="card card--event" style={eventCardVars(s.color)} key={`event-${s.id}`}>
+                      <button
+                        className="card-delete"
+                        aria-label={`Delete ${s.title}`}
+                        onClick={() => onDeleteEvent(s.id)}
+                      >
+                        x
+                      </button>
+
+                      <div className="card-top">
+                        <div className="card-time">
+                          {`${formatTime(s.start_time)} - ${formatTime(eventEnd(s))}`}
+                        </div>
+                      </div>
+
+                      <div className="card-job">{s.title}</div>
+                    </div>
+                  );
+                }
+
                 return (
                   <div
                     className={`card card--${cardKind(s)}`}
                     style={cardKind(s) === "hustle" ? hustleCardVars(s.job_color) : undefined}
-                    key={s.id}
+                    key={`shift-${s.id}`}
                   >
                     <button className="card-delete" onClick={() => onDeleteShift(s.id)}>
                       x
@@ -131,11 +166,31 @@ export default function WeekBoard({
               })}
             </div>
 
+            <DayAdd
+              dateStr={weekOf.dateStr}
+              dayLabel={weekOf.label}
+              jobs={jobs}
+              open={openDay === weekOf.dateStr}
+              onOpen={() => setOpenDay(weekOf.dateStr)}
+              onClose={() => setOpenDay(null)}
+              onCreateShift={onCreateShift}
+              onCreateJob={onCreateJob}
+              onCreateEvent={onCreateEvent}
+              onAdded={({ message, kind, id }) => setToast({ id: Date.now(), message, kind, itemId: id })}
+            />
+
             </div>
         
         ))}  
       </div>
-        <HustleActions jobs={jobs} onCreateShift={onCreateShift} onCreateJob={onCreateJob} onDeleteJob={onDeleteJob} onUpdateJob={onUpdateJob} />
+      {toast && (
+        <UndoToast
+          key={toast.id}
+          message={toast.message}
+          onUndo={() => (toast.kind === "event" ? onDeleteEvent(toast.itemId) : onDeleteShift(toast.itemId))}
+          onDismiss={() => setToast(null)}
+        />
+      )}
     </>
   );
 }

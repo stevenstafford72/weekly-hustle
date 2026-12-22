@@ -19,6 +19,9 @@ from dotenv import load_dotenv
 # Supabase. Integration tests (Phase 2) use TEST_DATABASE_URL instead.
 os.environ["DATABASE_URL"] = "postgresql://tests-must-not-connect@db.invalid:5432/none"
 
+# Tokens are verified against this project URL; no test ever contacts it.
+os.environ["SUPABASE_URL"] = "https://tests.invalid"
+
 # Load .env AFTER the line above so TEST_DATABASE_URL becomes available. load_dotenv
 # never overwrites a variable that is already set, so the real DATABASE_URL in .env
 # is ignored and the dev database stays unreachable from tests.
@@ -56,6 +59,12 @@ def job_payload():
 def shift_payload():
     """The smallest valid ShiftCreate payload: only the required fields."""
     return {"job_id": 1, "shift_date": "2026-12-14", "planned_minutes": 60}
+
+
+@pytest.fixture
+def event_payload():
+    """The smallest valid EventCreate payload: only the required fields."""
+    return {"title": "Study session", "event_date": "2026-12-15", "start_time": "18:00", "planned_minutes": 120}
 
 
 @pytest.fixture

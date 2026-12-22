@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./AddShiftPortal.css";
+import {
+  DAY,
+  DEFAULT_START,
+  LENGTH_OPTIONS,
+  QUICK_LENGTHS,
+  START_OPTIONS,
+  formatClock,
+  formatLength,
+  toHHMM,
+} from "./timePicker";
 
-const DAY = 24 * 60;
-const STEP = 30; // minutes between time options
-const DEFAULT_START = 9 * 60; // 9:00 AM
-const QUICK_LENGTHS = [60, 120, 180, 240, 360, 480];
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-
-// Every start time in 30-minute steps: 12:00 AM ... 11:30 PM
-const START_OPTIONS = Array.from({ length: DAY / STEP }, (_, i) => i * STEP);
-// Every possible shift length: 30m ... 23h 30m
-const LENGTH_OPTIONS = Array.from({ length: DAY / STEP - 1 }, (_, i) => (i + 1) * STEP);
 
 /* ---------- date + time helpers ---------- */
 
@@ -30,30 +31,6 @@ function addDays(date, n) {
   const copy = new Date(date);
   copy.setDate(copy.getDate() + n);
   return copy;
-}
-
-// minutes since midnight -> "HH:MM" (24h, what the API expects)
-function toHHMM(minutes) {
-  const m = ((minutes % DAY) + DAY) % DAY;
-  const h = String(Math.floor(m / 60)).padStart(2, "0");
-  const mm = String(m % 60).padStart(2, "0");
-  return `${h}:${mm}`;
-}
-
-// minutes since midnight -> "5:30 PM"
-function formatClock(minutes) {
-  const m = ((minutes % DAY) + DAY) % DAY;
-  const h = Math.floor(m / 60);
-  const suffix = h < 12 ? "AM" : "PM";
-  const h12 = h % 12 || 12;
-  return `${h12}:${String(m % 60).padStart(2, "0")} ${suffix}`;
-}
-
-function formatLength(minutes) {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (!h) return `${m}m`;
-  return m ? `${h}h ${m}m` : `${h}h`;
 }
 
 function formatDateLabel(iso) {

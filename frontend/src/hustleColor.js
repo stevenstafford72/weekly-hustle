@@ -1,6 +1,6 @@
-// Colors for side-hustle shift cards. Each job keeps its own color in the
-// database (jobs.color); main jobs get the quiet card instead. The pure
-// functions are unit-tested in hustleColor.test.js.
+// Colors for shift cards. Each job keeps its own color in the database
+// (jobs.color); a job with no color (null) is "Plain" and gets the quiet
+// black/white card. The pure functions are unit-tested in hustleColor.test.js.
 
 // Every option keeps white text readable (4.5:1 or better). The brightest
 // colors (coral, sun, pink, mint) are held back for events.
@@ -19,10 +19,24 @@ export const DEFAULT_HUSTLE_COLOR = HUSTLE_COLORS[0].value;
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
-// Which look a shift card gets. Only a job explicitly marked as not a hustle
-// is a quiet "main" card; anything else (including missing data) is colored.
+// Which look a shift card gets: filled with the job's color, or the quiet
+// "plain" card when the job has no color.
 export function cardKind(shift) {
-  return shift.is_hustle === false ? "main" : "hustle";
+  return shift.job_color ? "hustle" : "plain";
+}
+
+// Salary jobs first (they run on a set schedule and amount), then the rest;
+// each group keeps its original (id) order. Returns a new array.
+export function sortJobs(jobs) {
+  const salary = jobs.filter((j) => j.pay_type === "salary");
+  const others = jobs.filter((j) => j.pay_type !== "salary");
+  return [...salary, ...others];
+}
+
+// The color a new job starts with: salary jobs are Plain (null), everything
+// else gets the next unused palette color.
+export function defaultColorFor(payType, jobs) {
+  return payType === "salary" ? null : nextFreeColor(jobs);
 }
 
 // First palette color no job uses yet (for a new job), else the first color.

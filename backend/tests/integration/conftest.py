@@ -16,8 +16,9 @@ from fastapi.testclient import TestClient
 from psycopg import sql
 from psycopg.rows import dict_row
 
+from auth_stub import AUTH_STUB_SQL, USER_A, USER_B
 from db_guard import UnsafeTestDatabaseUrl, ensure_safe_test_db_url
-from main import app, get_db
+from main import app, get_current_user, get_db
 
 SCHEMA_SQL = Path(__file__).resolve().parents[2] / "schema.sql"
 START_DB_HINT = "docker compose -f docker-compose.test.yml up -d --wait"
@@ -53,6 +54,7 @@ def _schema(test_db_url):
         # connection attempt. Without a timeout the run would hang instead of
         # telling you to start Docker.
         with psycopg.connect(test_db_url, autocommit=True, connect_timeout=5) as conn:
+            conn.execute(AUTH_STUB_SQL)
             conn.execute("DROP SCHEMA public CASCADE")
             conn.execute("CREATE SCHEMA public")
             conn.execute(schema)
@@ -72,18 +74,51 @@ def clean_tables(_schema, test_db_url):
     their own connections and commit. RESTART IDENTITY makes ids start at 1.
     """
     with psycopg.connect(test_db_url, autocommit=True) as conn:
-        conn.execute("TRUNCATE jobs, shifts RESTART IDENTITY CASCADE")
+        conn.execute("TRUNCATE auth.users, jobs, shifts, events RESTART IDENTITY CASCADE")
+        # Stand-ins for two Supabase accounts (jobs and events point at auth.users)
+        conn.execute("INSERT INTO auth.users (id) VALUES (%s), (%s)", (USER_A, USER_B))
 
 
 @pytest.fixture
-def client(test_db_url):
-    """A TestClient whose API connections go to the test DB, not DATABASE_URL."""
+def user_a():
+    return USER_A
 
+
+@pytest.fixture
+def user_b():
+    return USER_B
+
+
+@pytest.fixture
+def signed_in():
+    """Who the `client` is signed in as: {"user": id}. A test switches user by
+    assigning signed_in["user"] = USER_B before its next request."""
+    return {"user": USER_A}
+
+
+def _use_test_db(test_db_url):
     def get_test_db():
         with psycopg.connect(test_db_url, row_factory=dict_row) as conn:
             yield conn
 
     app.dependency_overrides[get_db] = get_test_db
+
+
+@pytest.fixture
+def client(test_db_url, signed_in):
+    """A TestClient signed in as USER_A (see `signed_in`), with API connections
+    going to the test DB, not DATABASE_URL. The token check is replaced here;
+    tests/unit/test_auth.py covers the real one."""
+    _use_test_db(test_db_url)
+    app.dependency_overrides[get_current_user] = lambda: signed_in["user"]
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def anonymous_client(test_db_url):
+    """A TestClient with the REAL token check and no token: every endpoint but / must say 401."""
+    _use_test_db(test_db_url)
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -95,7 +130,7 @@ def db(test_db_url):
         yield conn
 
 
-JOB_COLUMNS = "id, name, is_hustle, job_type, pay_type, hourly_rate, gets_tips, color, notes"
+JOB_COLUMNS = "id, name, job_type, pay_type, hourly_rate, gets_tips, color, notes, usual_start, usual_end"
 
 
 @pytest.fixture
@@ -109,21 +144,53 @@ def insert_job(db):
     def _insert(**overrides):
         values = {
             "name": "Dog walking",
-            "is_hustle": True,
             "job_type": "other",
             "pay_type": "hourly",
             "hourly_rate": Decimal("15.00"),
             "gets_tips": False,
             "color": None,
             "notes": "",
+            "usual_start": None,
+            "usual_end": None,
+            "user_id": USER_A,
         }
         values.update(overrides)
         return db.execute(
             f"""
-            INSERT INTO jobs (name, is_hustle, job_type, pay_type, hourly_rate, gets_tips, color, notes)
-            VALUES (%(name)s, %(is_hustle)s, %(job_type)s, %(pay_type)s, %(hourly_rate)s,
-                    %(gets_tips)s, %(color)s, %(notes)s)
+            INSERT INTO jobs (name, job_type, pay_type, hourly_rate, gets_tips, color, notes, usual_start, usual_end, user_id)
+            VALUES (%(name)s, %(job_type)s, %(pay_type)s, %(hourly_rate)s,
+                    %(gets_tips)s, %(color)s, %(notes)s, %(usual_start)s, %(usual_end)s, %(user_id)s)
             RETURNING {JOB_COLUMNS}
+            """,
+            values,
+        ).fetchone()
+
+    return _insert
+
+
+EVENT_COLUMNS = "id, title, event_date, start_time, planned_minutes, color, notes"
+
+
+@pytest.fixture
+def insert_event(db):
+    """Factory: insert an event straight into the DB with SQL and return the stored row."""
+
+    def _insert(**overrides):
+        values = {
+            "title": "Study session",
+            "event_date": "2026-12-15",
+            "start_time": "18:00",
+            "planned_minutes": 120,
+            "color": None,
+            "notes": "",
+            "user_id": USER_A,
+        }
+        values.update(overrides)
+        return db.execute(
+            f"""
+            INSERT INTO events (title, event_date, start_time, planned_minutes, color, notes, user_id)
+            VALUES (%(title)s, %(event_date)s, %(start_time)s, %(planned_minutes)s, %(color)s, %(notes)s, %(user_id)s)
+            RETURNING {EVENT_COLUMNS}
             """,
             values,
         ).fetchone()
@@ -148,6 +215,7 @@ def scratch_schema(test_db_url):
     """
     name = f"scratch_{uuid.uuid4().hex[:8]}"
     with psycopg.connect(test_db_url, autocommit=True, row_factory=dict_row) as conn:
+        conn.execute(AUTH_STUB_SQL)
         conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(name)))
         conn.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(name)))
         try:

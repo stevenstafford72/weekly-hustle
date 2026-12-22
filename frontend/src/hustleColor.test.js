@@ -3,9 +3,11 @@ import {
   DEFAULT_HUSTLE_COLOR,
   HUSTLE_COLORS,
   cardKind,
+  defaultColorFor,
   hustleCardVars,
   nearestHustleColor,
   nextFreeColor,
+  sortJobs,
 } from "./hustleColor";
 
 describe("HUSTLE_COLORS", () => {
@@ -85,15 +87,46 @@ describe("nextFreeColor", () => {
 });
 
 describe("cardKind", () => {
-  it("is main only for a job explicitly marked not a hustle", () => {
-    expect(cardKind({ is_hustle: false })).toBe("main");
+  it("is hustle (filled) when the job has a color", () => {
+    expect(cardKind({ job_color: "#4b4fd9" })).toBe("hustle");
   });
 
-  it("is hustle for side hustles", () => {
-    expect(cardKind({ is_hustle: true })).toBe("hustle");
+  it("is plain when the job has no color", () => {
+    expect(cardKind({ job_color: null })).toBe("plain");
+    expect(cardKind({})).toBe("plain");
+  });
+});
+
+describe("sortJobs", () => {
+  const jobs = [
+    { id: 1, pay_type: "hourly" },
+    { id: 2, pay_type: "salary" },
+    { id: 3, pay_type: "per_gig" },
+    { id: 4, pay_type: "salary" },
+  ];
+
+  it("lists salary jobs first, each group keeping its order", () => {
+    expect(sortJobs(jobs).map((j) => j.id)).toEqual([2, 4, 1, 3]);
   });
 
-  it("is hustle when the field is missing, so old data stays colored", () => {
-    expect(cardKind({})).toBe("hustle");
+  it("does not change the original array", () => {
+    sortJobs(jobs);
+    expect(jobs.map((j) => j.id)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("handles an empty list", () => {
+    expect(sortJobs([])).toEqual([]);
+  });
+});
+
+describe("defaultColorFor", () => {
+  it("is Plain (null) for a salary job", () => {
+    expect(defaultColorFor("salary", [])).toBeNull();
+  });
+
+  it("is the next free color for hourly and per-gig jobs", () => {
+    const jobs = [{ color: HUSTLE_COLORS[0].value }];
+    expect(defaultColorFor("hourly", jobs)).toBe(HUSTLE_COLORS[1].value);
+    expect(defaultColorFor("per_gig", jobs)).toBe(HUSTLE_COLORS[1].value);
   });
 });

@@ -1,0 +1,14 @@
+.logo {
+  display: inline-flex;
+  line-height: 0;
+}
+
+.logo-img {
+  width: 100%;
+  height: 100%;
+}
+
+:root[data-theme="dark"] .logo-img--on-light,
+:root[data-theme="light"] .logo-img--on-dark {
+  display: none;
+}

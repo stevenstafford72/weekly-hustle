@@ -33,6 +33,13 @@
   gap: 40px;
 }
 
+.app-logo {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-right: -26px; /* sits close to the title, not a full header-left gap away */
+}
+
 .title-group {
   display: flex;
 }
@@ -134,7 +141,8 @@
   }
 
   .app-title,
-  .app-tabs {
+  .app-tabs,
+  .app-logo {
     display: none;
   }
 

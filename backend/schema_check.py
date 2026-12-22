@@ -150,6 +150,7 @@ def build_reference(test_db_url: str) -> dict:
     """Build schema.sql into a scratch schema of the Docker test DB and snapshot it."""
     # Same guard the integration tests use: never build into Supabase.
     sys.path.insert(0, str(BACKEND_DIR / "tests"))
+    from auth_stub import AUTH_STUB_SQL
     from db_guard import ensure_safe_test_db_url
 
     ensure_safe_test_db_url(test_db_url)
@@ -158,6 +159,7 @@ def build_reference(test_db_url: str) -> dict:
     with psycopg.connect(
         test_db_url, autocommit=True, row_factory=dict_row, connect_timeout=5
     ) as conn:
+        conn.execute(AUTH_STUB_SQL)  # schema.sql references auth.users
         conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(name)))
         try:
             conn.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(name)))

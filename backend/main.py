@@ -2,13 +2,16 @@ from datetime import date, time
 from decimal import Decimal
 import os
 from typing import Annotated, Literal
+from uuid import UUID
 
+import jwt
 import psycopg
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.middleware.cors import CORSMiddleware
 from psycopg.rows import dict_row
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 load_dotenv()
 
@@ -39,15 +42,80 @@ def get_db():
 DbConn = Annotated[psycopg.Connection, Depends(get_db, scope="function")]
 
 
+# --- Authentication ------------------------------------------------------------
+# The browser signs in with Supabase and sends its access token (a JWT) as
+# "Authorization: Bearer ...". We verify it against Supabase's public signing keys
+# (JWKS), so the backend holds no secret. SUPABASE_URL is read per request.
+
+_bearer = HTTPBearer(auto_error=False)
+_jwks_clients: dict[str, jwt.PyJWKClient] = {}
+
+
+def _unauthorized(detail: str = "Not signed in") -> HTTPException:
+    return HTTPException(status_code=401, detail=detail, headers={"WWW-Authenticate": "Bearer"})
+
+
+def _signing_key(token: str, supabase_url: str):
+    """The public key that signed `token`. Tests replace this to avoid the network."""
+    client = _jwks_clients.setdefault(
+        supabase_url, jwt.PyJWKClient(f"{supabase_url}/auth/v1/.well-known/jwks.json")
+    )
+    return client.get_signing_key_from_jwt(token).key
+
+
+def get_current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> UUID:
+    """The signed-in user's id from the Bearer token; 401 if missing or invalid.
+
+    Tests replace this function through `app.dependency_overrides`.
+    """
+    if credentials is None:
+        raise _unauthorized()
+    supabase_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
+    if not supabase_url:
+        # Fail closed: without it no token can be checked.
+        raise HTTPException(status_code=500, detail="Authentication is not configured")
+    try:
+        key = _signing_key(credentials.credentials, supabase_url)
+        claims = jwt.decode(
+            credentials.credentials,
+            key,
+            algorithms=["ES256", "RS256"],
+            audience="authenticated",
+            issuer=f"{supabase_url}/auth/v1",
+            options={"require": ["exp", "sub"]},
+        )
+        return UUID(claims["sub"])
+    except jwt.PyJWKClientConnectionError:
+        raise HTTPException(status_code=503, detail="Could not reach the sign-in service")
+    except (jwt.PyJWTError, ValueError):
+        raise _unauthorized("Invalid or expired token")
+
+
+CurrentUser = Annotated[UUID, Depends(get_current_user)]
+
+
 class JobCreate(BaseModel):
     name: str
-    is_hustle: bool = True
     job_type: str = 'other'
     pay_type: Literal["salary", "hourly", "per_gig"]
     hourly_rate: Decimal | None = Field(default=None, ge=0)
     gets_tips: bool = False
     color: str | None = None
     notes: str = ""
+    # A salary job's usual hours: one tap adds a shift with them. Both or neither.
+    usual_start: time | None = None
+    usual_end: time | None = None
+
+    # Mirrors schema.sql: jobs_usual_hours_pair_check and jobs_usual_hours_differ_check
+    @model_validator(mode="after")
+    def _usual_hours(self):
+        if (self.usual_start is None) != (self.usual_end is None):
+            raise ValueError("usual_start and usual_end must both be set or both be empty")
+        if self.usual_start is not None and self.usual_start == self.usual_end:
+            raise ValueError("usual_start and usual_end must be different")
+        return self
 
 class Job(JobCreate):
     id: int
@@ -55,7 +123,7 @@ class Job(JobCreate):
 # Every jobs column the API returns. One list for INSERT/UPDATE RETURNING and SELECT,
 # so an endpoint can't silently drop a column. A constant, never user input, so the
 # f-strings that use it are not an injection risk.
-JOB_COLUMNS = "id, name, is_hustle, job_type, pay_type, hourly_rate, gets_tips, color, notes"
+JOB_COLUMNS = "id, name, job_type, pay_type, hourly_rate, gets_tips, color, notes, usual_start, usual_end"
 
 class ShiftCreate(BaseModel):
     job_id: int
@@ -80,6 +148,29 @@ class Shift(ShiftCreate):
     id: int
 
 
+class EventCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+    event_date: date
+    start_time: time
+    planned_minutes: int = Field(gt=0)
+    color: str | None = None  # None = Plain
+    notes: str = Field(default="", max_length=300)
+
+    # Mirrors schema.sql: CHECK (length(btrim(title)) > 0). Strip first, so a
+    # title of only spaces is rejected instead of stored.
+    @field_validator("title", mode="before")
+    @classmethod
+    def _strip_title(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class Event(EventCreate):
+    id: int
+
+# Every events column the API returns (a constant, never user input).
+EVENT_COLUMNS = "id, title, event_date, start_time, planned_minutes, color, notes"
+
+
 
 
 @app.get("/")
@@ -88,35 +179,36 @@ def root():
 
 
 @app.get("/db-check")
-def db_check(conn: DbConn):
+def db_check(conn: DbConn, user: CurrentUser):
     result = conn.execute("SELECT version() AS version;").fetchone()
     return {"postgres": result["version"]}
 
 
 @app.post("/jobs", response_model=Job, status_code=201)
-def create_job(job: JobCreate, conn: DbConn):
+def create_job(job: JobCreate, conn: DbConn, user: CurrentUser):
     row = conn.execute(
         f"""
-        INSERT INTO jobs (name, is_hustle, job_type, pay_type, hourly_rate, gets_tips, color, notes)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        INSERT INTO jobs (name, job_type, pay_type, hourly_rate, gets_tips, color, notes, usual_start, usual_end, user_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING {JOB_COLUMNS}
         """,
-        (job.name, job.is_hustle, job.job_type, job.pay_type, job.hourly_rate, job.gets_tips, job.color, job.notes),
+        (job.name, job.job_type, job.pay_type, job.hourly_rate, job.gets_tips, job.color, job.notes,
+         job.usual_start, job.usual_end, user),
     ).fetchone()
     return row
 
 @app.put("/jobs/{job_id}", response_model=Job, status_code=200)
-def update_job(job_id: int, job: JobCreate, conn: DbConn):
+def update_job(job_id: int, job: JobCreate, conn: DbConn, user: CurrentUser):
     row = conn.execute(
         f"""
         UPDATE jobs
-        SET name = %s, is_hustle = %s, job_type = %s, pay_type = %s, hourly_rate = %s,
-            gets_tips = %s, color = %s, notes = %s
-        WHERE id = %s
+        SET name = %s, job_type = %s, pay_type = %s, hourly_rate = %s,
+            gets_tips = %s, color = %s, notes = %s, usual_start = %s, usual_end = %s
+        WHERE id = %s AND user_id = %s
         RETURNING {JOB_COLUMNS}
         """,
-        (job.name, job.is_hustle, job.job_type, job.pay_type, job.hourly_rate,
-         job.gets_tips, job.color, job.notes, job_id),
+        (job.name, job.job_type, job.pay_type, job.hourly_rate,
+         job.gets_tips, job.color, job.notes, job.usual_start, job.usual_end, job_id, user),
     ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Job not found")
@@ -124,16 +216,49 @@ def update_job(job_id: int, job: JobCreate, conn: DbConn):
 
 
 @app.get("/jobs", response_model=list[Job])
-def list_jobs(conn: DbConn):
-    rows = conn.execute(f"SELECT {JOB_COLUMNS} FROM jobs ORDER BY id").fetchall()
+def list_jobs(conn: DbConn, user: CurrentUser):
+    rows = conn.execute(f"SELECT {JOB_COLUMNS} FROM jobs WHERE user_id = %s ORDER BY id", (user,)).fetchall()
     return rows
 
 
+class LastShift(BaseModel):
+    shift_date: date
+    start_time: time
+    end_time: time
+    planned_minutes: int
+
+
+@app.get("/jobs/{job_id}/last-shift", response_model=LastShift | None)
+def last_shift(job_id: int, before: date, conn: DbConn, user: CurrentUser):
+    """The shift whose hours to suggest for `before` (the day being planned).
+
+    Latest shift of this job on the same weekday as `before`; if there is none,
+    the latest shift on any day. Only shifts before `before` count; cancelled
+    shifts and shifts without a time are skipped. null when there is no history.
+    """
+    if conn.execute("SELECT 1 FROM jobs WHERE id = %s AND user_id = %s", (job_id, user)).fetchone() is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return conn.execute(
+        """
+        SELECT shift_date, start_time, end_time, planned_minutes
+        FROM shifts
+        WHERE job_id = %s
+          AND shift_date < %s::date
+          AND status <> 'cancelled'
+          AND start_time IS NOT NULL
+        ORDER BY (EXTRACT(DOW FROM shift_date) = EXTRACT(DOW FROM %s::date)) DESC,
+                 shift_date DESC, id DESC
+        LIMIT 1
+        """,
+        (job_id, before, before),
+    ).fetchone()
+
+
 @app.delete("/jobs/{job_id}", status_code=200)
-def delete_job(job_id: int, conn: DbConn):
+def delete_job(job_id: int, conn: DbConn, user: CurrentUser):
     row = conn.execute(
-        "DELETE FROM jobs WHERE id = %s RETURNING id",
-        (job_id,),
+        "DELETE FROM jobs WHERE id = %s AND user_id = %s RETURNING id",
+        (job_id, user),
     ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Job not found")
@@ -142,7 +267,10 @@ def delete_job(job_id: int, conn: DbConn):
 
 
 @app.post("/shifts", response_model=Shift, status_code=201)
-def create_shift(shift: ShiftCreate, conn: DbConn):
+def create_shift(shift: ShiftCreate, conn: DbConn, user: CurrentUser):
+    # A shift can only go on one of the user's own jobs (someone else's is a 404).
+    if conn.execute("SELECT 1 FROM jobs WHERE id = %s AND user_id = %s", (shift.job_id, user)).fetchone() is None:
+        raise HTTPException(status_code=404, detail="Job not found")
     row = conn.execute(
         """
         INSERT INTO shifts (job_id, shift_date, start_time, end_time, planned_minutes, actual_minutes, pay_amount, tips, status)
@@ -154,13 +282,14 @@ def create_shift(shift: ShiftCreate, conn: DbConn):
     return row
 
 @app.get("/weekly-shifts")
-def list_weekly_shifts(start: date, end: date, conn: DbConn):
+def list_weekly_shifts(start: date, end: date, conn: DbConn, user: CurrentUser):
     rows = conn.execute(
         """
         SELECT s.id,
+               s.job_id,
                j.name AS job_name,
                j.color AS job_color,
-               j.is_hustle,
+               j.pay_type,
                s.shift_date,
                s.start_time,
                s.end_time,
@@ -168,27 +297,89 @@ def list_weekly_shifts(start: date, end: date, conn: DbConn):
                ROUND(COALESCE(s.pay_amount, j.hourly_rate * s.planned_minutes / 60), 2) AS pay
         FROM shifts s
         JOIN jobs j ON j.id = s.job_id
-        WHERE s.shift_date BETWEEN %s AND %s
+        WHERE s.shift_date BETWEEN %s AND %s AND j.user_id = %s
         ORDER BY s.shift_date, s.start_time
         """,
-        (start, end),
+        (start, end, user),
     ).fetchall()
     return rows
 
 
 @app.get("/shifts", response_model=list[Shift])
-def list_shifts(conn: DbConn):
+def list_shifts(conn: DbConn, user: CurrentUser):
     rows = conn.execute(
         """
-        SELECT * from shifts;
+        SELECT s.* FROM shifts s JOIN jobs j ON j.id = s.job_id
+        WHERE j.user_id = %s
+        ORDER BY s.id
         """,
+        (user,),
     ).fetchall()
     return rows
 
 @app.delete("/shifts/{shift_id}")
-def delete_shift(shift_id: int, conn: DbConn):
+def delete_shift(shift_id: int, conn: DbConn, user: CurrentUser):
     row = conn.execute(
-        "DELETE FROM shifts WHERE id = %s RETURNING id",
-        (shift_id,),
+        """
+        DELETE FROM shifts s USING jobs j
+        WHERE s.id = %s AND j.id = s.job_id AND j.user_id = %s
+        RETURNING s.id
+        """,
+        (shift_id, user),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Shift not found")
+    return {"deleted": row["id"]}
+
+
+@app.post("/events", response_model=Event, status_code=201)
+def create_event(event: EventCreate, conn: DbConn, user: CurrentUser):
+    row = conn.execute(
+        f"""
+        INSERT INTO events (title, event_date, start_time, planned_minutes, color, notes, user_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
+        RETURNING {EVENT_COLUMNS}
+        """,
+        (event.title, event.event_date, event.start_time, event.planned_minutes, event.color, event.notes, user),
     ).fetchone()
     return row
+
+
+@app.get("/events", response_model=list[Event])
+def list_events(start: date, end: date, conn: DbConn, user: CurrentUser):
+    rows = conn.execute(
+        f"""
+        SELECT {EVENT_COLUMNS}
+        FROM events
+        WHERE event_date BETWEEN %s AND %s AND user_id = %s
+        ORDER BY event_date, start_time, id
+        """,
+        (start, end, user),
+    ).fetchall()
+    return rows
+
+
+@app.put("/events/{event_id}", response_model=Event)
+def update_event(event_id: int, event: EventCreate, conn: DbConn, user: CurrentUser):
+    row = conn.execute(
+        f"""
+        UPDATE events
+        SET title = %s, event_date = %s, start_time = %s, planned_minutes = %s, color = %s, notes = %s
+        WHERE id = %s AND user_id = %s
+        RETURNING {EVENT_COLUMNS}
+        """,
+        (event.title, event.event_date, event.start_time, event.planned_minutes, event.color, event.notes, event_id, user),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    return row
+
+
+@app.delete("/events/{event_id}")
+def delete_event(event_id: int, conn: DbConn, user: CurrentUser):
+    row = conn.execute(
+        "DELETE FROM events WHERE id = %s AND user_id = %s RETURNING id", (event_id, user)
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    return {"deleted": row["id"]}

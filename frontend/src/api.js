@@ -1,83 +1,65 @@
+import { supabase, signOut } from "./supabase";
+
 const API_URL =  import.meta.env.VITE_API_URL;
 
+/*
+  Every call to our backend goes through here. It sends the signed-in user's
+  token (the backend scopes all data to that user) and throws on a failed
+  request. A 401 means the session is no longer valid: sign out, so the login
+  page shows instead of a board that can't load.
+*/
+async function request(path, { method = "GET", body } = {}) {
+    const headers = {};
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const { data } = (await supabase?.auth.getSession()) ?? {};
+    const token = data?.session?.access_token;
+    if (token) headers.Authorization = `Bearer ${token}`;
 
-
-export async function createJob(job) {
- 
-    const response = await fetch(`${API_URL}/jobs`,  {
-        method: 'POST',
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify(job)
+    const response = await fetch(`${API_URL}${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
     });
-    if (!response.ok) {
-        throw new Error(`Request failed: ${response.status}`)
+    if (response.status === 401) {
+        await signOut();
     }
-}
-
-export async function  getJobs() {
-    const response = await fetch(`${API_URL}/jobs`);
-    
     if (!response.ok) {
         throw new Error(`Request failed: ${response.status}`)
     }
     return await response.json();
 }
 
-export async function deleteJob(id) {
-    const response = await fetch(`${API_URL}/jobs/${id}`, {
-        method: 'DELETE' });
-    if (!response.ok) {
-            throw new Error(`Request failed: ${response.status}`)
-        }
-        return await response.json();
+export function createJob(job) {
+    return request("/jobs", { method: "POST", body: job });
 }
 
-export async function updateJob(id, job) {
-    const response = await fetch(`${API_URL}/jobs/${id}`, {
-        method: 'PUT',
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify(job)
-    });
-    if (!response.ok) {
-            throw new Error(`Request failed: ${response.status}`)
-        }
-        return await response.json();
+export function getJobs() {
+    return request("/jobs");
 }
 
-export async function createShift(shift) {
-    const response = await fetch(`${API_URL}/shifts`, {
-        method: 'POST',
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(shift)
-    });
-    
-    if (!response.ok) {
-        throw new Error(`Request failed: ${response.status}`)
-    }
-
+export function deleteJob(id) {
+    return request(`/jobs/${id}`, { method: "DELETE" });
 }
 
-    export async function getShifts(start, end) {
-        if (!start || !end) {
-            throw new Error("Start and end dates are required");
-        }
-        const params = new URLSearchParams({ start, end });
-        const response = await fetch(`${API_URL}/weekly-shifts?${params.toString()}`); 
-        if (!response.ok) {
-            throw new Error(`Request failed: ${response.status}`)
-        }
-        return await response.json();
-    }
+export function updateJob(id, job) {
+    return request(`/jobs/${id}`, { method: "PUT", body: job });
+}
 
-    export async function deleteShift(id) {
-        const response = await fetch(`${API_URL}/shifts/${id}`, {
-            method: 'DELETE'
-        }); 
-        if (!response.ok) {
-            throw new Error(`Request failed: ${response.status}`)
-        }
-        return await response.json();
+export function createShift(shift) {
+    return request("/shifts", { method: "POST", body: shift });
+}
+
+export async function getShifts(start, end) {
+    if (!start || !end) {
+        throw new Error("Start and end dates are required");
     }
+    const params = new URLSearchParams({ start, end });
+    return request(`/weekly-shifts?${params.toString()}`);
+}
+
+export function deleteShift(id) {
+    return request(`/shifts/${id}`, { method: "DELETE" });
+}
 
 // Planned and made earnings for a week (shape: see earnings.js). The backend
 // endpoint does not exist yet (#64), so nothing calls this until it does.
@@ -86,9 +68,34 @@ export async function getWeeklySummary(start, end) {
         throw new Error("Start and end dates are required");
     }
     const params = new URLSearchParams({ start, end });
-    const response = await fetch(`${API_URL}/weekly-summary?${params.toString()}`);
-    if (!response.ok) {
-        throw new Error(`Request failed: ${response.status}`)
+    return request(`/weekly-summary?${params.toString()}`);
+}
+
+// Events: blocked time with a title, date, start time and length (no money).
+export async function getEvents(start, end) {
+    if (!start || !end) {
+        throw new Error("Start and end dates are required");
     }
-    return await response.json();
+    const params = new URLSearchParams({ start, end });
+    return request(`/events?${params.toString()}`);
+}
+
+export function createEvent(event) {
+    return request("/events", { method: "POST", body: event });
+}
+
+export function updateEvent(id, event) {
+    return request(`/events/${id}`, { method: "PUT", body: event });
+}
+
+export function deleteEvent(id) {
+    return request(`/events/${id}`, { method: "DELETE" });
+}
+
+// The shift whose hours to suggest when planning `before` ("YYYY-MM-DD") for a
+// job: { shift_date, start_time, end_time, planned_minutes }, or null if there
+// is no history.
+export async function getLastShift(jobId, before) {
+    const params = new URLSearchParams({ before });
+    return request(`/jobs/${jobId}/last-shift?${params.toString()}`);
 }

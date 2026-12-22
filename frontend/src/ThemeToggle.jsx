@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Moon, Sun } from "lucide-react";
 import { flushSync } from "react-dom";
 import {
   applyTheme,
@@ -11,6 +10,7 @@ import {
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
+// The light/dark switch. Lives inside the settings menu (SettingsMenu.jsx).
 function ThemeToggle() {
   // index.html already set data-theme before first paint; read it back
   const [theme, setTheme] = useState(
@@ -46,17 +46,21 @@ function ThemeToggle() {
     );
   }
 
-  const label = `Switch to ${nextTheme(theme)} mode`;
+  const dark = theme === "dark";
 
+  // A switch row for the settings menu: the knob slides to the right in dark mode.
   return (
     <button
       type="button"
-      className="week-navigation-button"
+      role="menuitemcheckbox"
+      aria-checked={dark}
+      className="theme-switch"
       onClick={toggle}
-      aria-label={label}
-      title={label}
     >
-      {theme === "dark" ? <Sun /> : <Moon />}
+      <span className="theme-switch-label">Dark mode</span>
+      <span className="theme-switch-track" aria-hidden="true">
+        <span className="theme-switch-knob" />
+      </span>
     </button>
   );
 }

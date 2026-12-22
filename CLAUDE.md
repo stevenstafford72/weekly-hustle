@@ -17,7 +17,7 @@ Backend (from `backend/`):
 
 Frontend (from `frontend/`):
 - `npm install`, `npm run dev` (Vite on http://localhost:5173), `npm run build`, `npm run lint`, `npm test` (Vitest unit tests, e.g. `src/theme.test.js`)
-- Requires `VITE_API_URL` pointing at the backend.
+- Requires `VITE_API_URL` pointing at the backend, plus `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for sign-in (see `frontend/.env.example`; put real values in `.env.local`). The backend needs `SUPABASE_URL` in `.env`.
 
 Tests (from `backend/`, pytest config in `pytest.ini`):
 - Install: `pip install -r requirements-dev.txt` (includes `requirements.txt`; test tools never go in `requirements.txt`)
@@ -35,8 +35,15 @@ Tests (from `backend/`, pytest config in `pytest.ini`):
 - `backend/main.py` is the entire API: Pydantic models (`JobCreate`/`Job`, `ShiftCreate`/`Shift`) plus endpoints for `/jobs` (CRUD), `/shifts`, `/weekly-shifts?start=&end=` (shifts in a date range for the board), and `/db-check`. Each handler receives its connection through the `DbConn` dependency (`Depends(get_db)`, `dict_row` rows, commit before the response is sent); tests swap it with `app.dependency_overrides[get_db]`. `DATABASE_URL` is read per request, not at import.
 - `backend/schema.sql` is the hand-maintained DB schema (no migrations tool); changes must also be applied manually in Supabase, as numbered files in `backend/migrations/` (see Schema changes below). Pydantic field constraints mirror the SQL `CHECK` constraints (`pay_type`, `status`, non-negative amounts) — keep them in sync. Shifts reference jobs with `ON DELETE CASCADE`, so deleting a job deletes its shifts; the frontend refetches shifts after a job delete.
 - CORS origins are hardcoded in `main.py` (localhost:5173 and the Vercel domain); add new frontend origins there.
-- `frontend/src/api.js` holds all fetch calls to the backend. `App.jsx` composes `WeekBoard` (weekly grid), `HustleFab`/`HustleActions` (action menu), and portal modals (`AddShiftPortal`, `ManageHustlesPortal`), each with a sibling CSS file.
+- `frontend/src/api.js` holds all fetch calls to the backend. `App.jsx` composes `WeekBoard` (weekly grid; each day lane ends in `DayAdd`, the + pop-up that adds a shift or an event, with `UndoToast`), `SettingsMenu` (gear in the header; opens `ManageHustlesPortal`), each with a sibling CSS file. `AddShiftPortal` is no longer reachable from the UI.
 - Theming: all colors are CSS variables in `frontend/src/index.css` (`:root[data-theme="dark"|"light"]`); components must use them, never hardcode colors. `index.html` sets `data-theme` before first paint, `theme.js` holds the logic (saved choice > OS setting, View Transitions reveal with an ink-blob mask; `REVEAL_STYLE` switches back to a circle), and `ThemeToggle.jsx` is the header button. Job colors are stored in the DB and are the one exception.
+
+## Auth
+
+- Sign-in is Supabase Auth. The browser sends its access token as `Authorization: Bearer ...`; `get_current_user` in `backend/main.py` verifies it against the project's public keys (`SUPABASE_URL` + `/auth/v1/.well-known/jwks.json`, no secret on the backend) and returns the user's UUID. Missing or bad token = 401. Every endpoint except `/` takes `user: CurrentUser` and scopes its SQL to `user_id` (shifts through their job). Someone else's row is a 404, never a 403.
+- `jobs.user_id` and `events.user_id` point at `auth.users`; shifts belong to their job. Row level security is on for all three tables with no policies, so the Supabase Data API reads nothing; the backend connects as the table owner. New tables need the same.
+- Frontend: `main.jsx` wraps `App` in `AuthGate` (loading → `LoginPage` → app). `supabase.js` is the one client (null if the keys are missing). Every backend call goes through `request()` in `api.js`, which adds the Bearer token and signs out on a 401. Sign out and the account email live in `SettingsMenu`.
+- Tests: `client` overrides `get_current_user` (signed in as `USER_A`; change `signed_in["user"]` to act as `USER_B`); `anonymous_client` uses the real check. `tests/auth_stub.py` creates a stand-in `auth.users` in the Docker test DB. `tests/unit/test_auth.py` covers the real token check with locally signed tokens.
 
 ## Schema changes
 
