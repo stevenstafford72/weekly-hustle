@@ -476,6 +476,9 @@ def list_weekly_shifts(start: date, end: date, conn: DbConn, user: CurrentUser):
                s.start_time,
                s.end_time,
                s.planned_minutes,
+               s.pay_amount,
+               s.tips,
+               s.status,
                ROUND(COALESCE(s.pay_amount, j.hourly_rate * s.planned_minutes / 60), 2) AS pay
         FROM shifts s
         JOIN jobs j ON j.id = s.job_id

@@ -3,6 +3,7 @@ import "./AddShiftPortal.css"; // shared form look: .shift-save-btn ...
 import "./DayAdd.css"; // the pop-up look: .day-add-panel ...
 import TimeFields from "./TimeFields";
 import { useKeepInView } from "./keepInView";
+import { moneyText, shiftMoneyPayload, validateMoneyText } from "./shiftMoney";
 import { DEFAULT_START } from "./timePicker";
 
 /*
@@ -10,7 +11,10 @@ import { DEFAULT_START } from "./timePicker";
   Save / Remove. It floats on top of the card (like the add pop-up), so it works
   by touch and never moves the lane. It replaces the hover-only delete x.
 
-  onSave(startMin, length) and onRemove() return a promise; the parent closes
+  A shift (it has a job_id) also gets "What I made" and "Tips"; onSave then gets a
+  third argument, the PATCH fields for them. An event gets only the hours.
+
+  onSave(startMin, length, money) and onRemove() return a promise; the parent closes
   this panel when they succeed. If one fails, the panel stays open and says so.
 */
 
@@ -22,6 +26,9 @@ function toMinutes(time) {
 export default function CardPanel({ title, item, onSave, onRemove, onClose }) {
   const [startMin, setStartMin] = useState(item.start_time ? toMinutes(item.start_time) : DEFAULT_START);
   const [length, setLength] = useState(Number(item.planned_minutes));
+  const isShift = item.job_id !== undefined;
+  const [made, setMade] = useState(moneyText(item.pay_amount));
+  const [tips, setTips] = useState(moneyText(item.tips));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const panelRef = useRef(null);
@@ -61,6 +68,18 @@ export default function CardPanel({ title, item, onSave, onRemove, onClose }) {
     }
   }
 
+  function save() {
+    const problem = isShift
+      ? validateMoneyText(made, "What I made") || validateMoneyText(tips, "Tips")
+      : "";
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    const money = isShift ? shiftMoneyPayload(made, tips, item.status) : undefined;
+    run(() => onSave(startMin, length, money), "Couldn't save the change. Try again.");
+  }
+
   return (
     <div className="day-add-panel" ref={panelRef} role="dialog" aria-label={title}>
       <div className="day-add-form">
@@ -75,6 +94,44 @@ export default function CardPanel({ title, item, onSave, onRemove, onClose }) {
           onLength={setLength}
           disabled={busy}
         />
+        {isShift && (
+          <div className="card-money">
+            <div className="card-money-field">
+              <label htmlFor="card-made" className="shift-label">
+                What I made
+              </label>
+              <input
+                id="card-made"
+                className="shift-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                placeholder="$"
+                value={made}
+                onChange={(e) => setMade(e.target.value)}
+                disabled={busy}
+              />
+            </div>
+            <div className="card-money-field">
+              <label htmlFor="card-tips" className="shift-label">
+                Tips
+              </label>
+              <input
+                id="card-tips"
+                className="shift-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                placeholder="$"
+                value={tips}
+                onChange={(e) => setTips(e.target.value)}
+                disabled={busy}
+              />
+            </div>
+          </div>
+        )}
         {error && (
           <div className="shift-form-error" role="alert">
             {error}
@@ -92,7 +149,7 @@ export default function CardPanel({ title, item, onSave, onRemove, onClose }) {
           <button
             type="button"
             className="shift-save-btn"
-            onClick={() => run(() => onSave(startMin, length), "Couldn't save the change. Try again.")}
+            onClick={save}
             disabled={busy}
           >
             {busy ? "Saving..." : "Save"}

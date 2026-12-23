@@ -37,4 +37,15 @@ describe("CardPanel", () => {
   it("falls back to 9 AM for a shift with no time set", () => {
     expect(render({ id: 3, start_time: null, planned_minutes: 60 })).toContain('<option value="540" selected="">9:00 AM</option>');
   });
+
+  it("a shift also asks what I made and tips, filled from what is saved", () => {
+    const html = render({ id: 4, job_id: 9, start_time: "08:00:00", planned_minutes: 480, pay_amount: 85.5, tips: 12.25, status: "completed" });
+    expect(html).toContain("What I made");
+    expect(html).toContain('value="85.5"');
+    expect(html).toContain('value="12.25"');
+  });
+
+  it("an event (no job) has no money fields", () => {
+    expect(render()).not.toContain("What I made");
+  });
 });

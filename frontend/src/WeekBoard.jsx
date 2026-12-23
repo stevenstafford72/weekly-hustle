@@ -40,7 +40,7 @@ export default function WeekBoard({
   onCreateEvent,
   onDeleteEvent,
   onCreateJob,
-  onEditItem, // (kind, item, startMin, length) => promise
+  onEditItem, // (kind, item, startMin, length, money) => promise
 }) {
   // One pop-up open at a time: the date of the lane it is open in
   const [openDay, setOpenDay] = useState(null);
@@ -201,8 +201,8 @@ export default function WeekBoard({
                           await (isEvent ? onDeleteEvent : onDeleteShift)(item.id);
                           setOpenCard(null);
                         }}
-                        onSave={async (startMin, length) => {
-                          await onEditItem(kind, item, startMin, length);
+                        onSave={async (startMin, length, money) => {
+                          await onEditItem(kind, item, startMin, length, money);
                           setOpenCard(null);
                         }}
                       />

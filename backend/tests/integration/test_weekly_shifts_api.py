@@ -63,3 +63,20 @@ def test_weekly_shifts_job_color_is_null_when_the_job_has_none(client, db, inser
 
     # Assert
     assert response.json()[0]["job_color"] is None
+
+
+def test_weekly_shifts_returns_what_was_made_tips_and_status(client, db, insert_job):
+    job = insert_job()
+    db.execute(
+        "INSERT INTO shifts (job_id, shift_date, planned_minutes, pay_amount, tips, status) "
+        "VALUES (%s, '2026-12-15', 60, 85.50, 12.25, 'completed')",
+        (job["id"],),
+    )
+    add_shift(db, job["id"], "2026-12-16")
+
+    rows = client.get("/weekly-shifts", params=RANGE).json()
+
+    assert [(r["pay_amount"], r["tips"], r["status"]) for r in rows] == [
+        (85.5, 12.25, "completed"),
+        (None, 0, "planned"),
+    ]

@@ -126,7 +126,7 @@ function App({ email }) {
   }
   // A card's pop-up saved new hours. A shift changes only its times (pay, tips
   // and status stay as they are); an event is sent whole, as PUT /events wants.
-  async function handleEditItem(kind, item, startMin, length) {
+  async function handleEditItem(kind, item, startMin, length, money) {
     if (kind === "event") {
       await updateEvent(item.id, {
         title: item.title,
@@ -142,6 +142,7 @@ function App({ email }) {
         start_time: toHHMM(startMin),
         end_time: toHHMM(startMin + length),
         planned_minutes: length,
+        ...money, // what I made, tips and status, when the pop-up had them
       });
       setShifts(await getShifts(start, end));
     }
