@@ -9,7 +9,7 @@ from decimal import Decimal
 
 import pytest
 
-JOB_COLUMNS = "id, name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount, gets_tips, color, notes, usual_start, usual_end, work_days, pay_frequency, next_payday"
+JOB_COLUMNS = "id, name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount, gets_tips, color, notes, usual_start, usual_end, work_days, pay_frequency, last_payday, check_take_home, check_gross, tips_paid"
 
 
 @pytest.fixture
@@ -33,7 +33,10 @@ def full_job():
         "usual_end": "16:00:00",
         "work_days": [0, 2, 4],
         "pay_frequency": "biweekly",
-        "next_payday": "2026-12-31",
+        "last_payday": "2026-12-17",
+        "check_take_home": "1740.00",
+        "check_gross": "2308.00",
+        "tips_paid": "check",
     }
 
 
@@ -44,7 +47,9 @@ def as_db_values(job):
         "hourly_rate": Decimal(job["hourly_rate"]),
         "usual_start": time.fromisoformat(job["usual_start"]),
         "usual_end": time.fromisoformat(job["usual_end"]),
-        "next_payday": date.fromisoformat(job["next_payday"]),
+        "last_payday": date.fromisoformat(job["last_payday"]),
+        "check_take_home": Decimal(job["check_take_home"]),
+        "check_gross": Decimal(job["check_gross"]),
     }
 
 

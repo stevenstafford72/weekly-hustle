@@ -100,9 +100,9 @@ def payday_estimates(start: date, end: date, jobs: list[dict], shifts: list[dict
     """
     result = []
     for job in jobs:
-        if not job.get("pay_frequency") or not job.get("next_payday"):
+        if not job.get("pay_frequency") or not job.get("last_payday"):
             continue
-        frequency, anchor = job["pay_frequency"], job["next_payday"]
+        frequency, anchor = job["pay_frequency"], job["last_payday"]
         for payday in paydays_between(frequency, anchor, start, end):
             before = paydays_between(frequency, anchor, payday - timedelta(days=LOOKBACK_DAYS), payday - timedelta(days=1))
             period_start = before[-1] if before else payday - timedelta(days=LOOKBACK_DAYS)

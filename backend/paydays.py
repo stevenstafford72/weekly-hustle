@@ -1,6 +1,6 @@
 """When a job pays. Pure date math, no database. Unit-tested in tests/unit/test_paydays.py.
 
-A job saves how often it pays and one real payday (`next_payday`); every other
+A job saves how often it pays and one real payday (`last_payday`); every other
 payday is worked out from it, forwards and backwards:
 - weekly / biweekly: every 7 / 14 days from that date.
 - monthly: that day of the month (a 31st pays on the last day of shorter months).

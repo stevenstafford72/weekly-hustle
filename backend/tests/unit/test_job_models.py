@@ -242,19 +242,47 @@ def test_work_days_need_usual_hours(job_payload):
         JobCreate(**job_payload)
 
 
-def test_pay_frequency_and_next_payday_come_together(job_payload):
-    job_payload.update(pay_frequency="biweekly", next_payday="2026-12-31")
-    assert JobCreate(**job_payload).pay_frequency == "biweekly"
+def test_a_pay_schedule_needs_a_last_payday_and_the_amounts_follow_it(job_payload):
+    job_payload.update(pay_frequency="biweekly", last_payday="2026-12-17", check_take_home="1740", check_gross="2308")
+    job = JobCreate(**job_payload)
 
-    for half in ({"pay_frequency": "weekly"}, {"next_payday": "2026-12-31"}):
-        payload = {k: v for k, v in job_payload.items() if k not in ("pay_frequency", "next_payday")}
-        payload.update(half)
-        with pytest.raises(ValidationError):
-            JobCreate(**payload)
+    assert (job.pay_frequency, str(job.last_payday), job.check_take_home) == ("biweekly", "2026-12-17", Decimal("1740"))
+
+    del job_payload["last_payday"]
+    with pytest.raises(ValidationError):
+        JobCreate(**job_payload)
+
+
+def test_paid_out_each_shift_has_no_last_payday(job_payload):
+    job_payload.update(pay_frequency="per_shift")
+    assert JobCreate(**job_payload).pay_frequency == "per_shift"
+
+    job_payload["last_payday"] = "2026-12-17"
+    with pytest.raises(ValidationError):
+        JobCreate(**job_payload)
+
+
+def test_take_home_amounts_are_dropped_without_a_last_payday(job_payload):
+    job_payload.update(pay_frequency="per_shift", check_take_home="100", check_gross="120")
+
+    job = JobCreate(**job_payload)
+
+    assert job.check_take_home is None and job.check_gross is None
 
 
 def test_pay_frequency_must_be_a_known_one(job_payload):
-    job_payload.update(pay_frequency="daily", next_payday="2026-12-31")
+    job_payload.update(pay_frequency="daily", last_payday="2026-12-17")
 
     with pytest.raises(ValidationError):
         JobCreate(**job_payload)
+
+
+def test_tips_paid_and_gets_tips_stay_in_step(job_payload):
+    assert (JobCreate(**job_payload).tips_paid, JobCreate(**job_payload).gets_tips) == ("none", False)
+
+    job_payload["tips_paid"] = "check"
+    assert JobCreate(**job_payload).gets_tips is True
+
+    # an older client that only knows gets_tips means cash tips
+    legacy = {k: v for k, v in job_payload.items() if k != "tips_paid"} | {"gets_tips": True}
+    assert JobCreate(**legacy).tips_paid == "cash"

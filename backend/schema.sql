@@ -14,15 +14,25 @@ CREATE TABLE jobs (
     work_days SMALLINT[] NOT NULL DEFAULT '{}',
     schedule_filled_until DATE,
     pay_frequency TEXT,
-    next_payday DATE,
+    last_payday DATE,
+    check_take_home NUMERIC(12,2),
+    check_gross NUMERIC(12,2),
+    tips_paid TEXT NOT NULL DEFAULT 'none',
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT jobs_usual_hours_pair_check CHECK ((usual_start IS NULL) = (usual_end IS NULL)),
     CONSTRAINT jobs_usual_hours_differ_check CHECK (usual_start <> usual_end),
     CONSTRAINT jobs_work_days_check CHECK (work_days <@ ARRAY[0, 1, 2, 3, 4, 5, 6]::smallint[]),
     CONSTRAINT jobs_work_days_need_hours_check CHECK (cardinality(work_days) = 0 OR usual_start IS NOT NULL),
-    CONSTRAINT jobs_pay_frequency_check CHECK (pay_frequency IN ('weekly', 'biweekly', 'semimonthly', 'monthly')),
-    CONSTRAINT jobs_payday_pair_check CHECK ((pay_frequency IS NULL) = (next_payday IS NULL))
+    CONSTRAINT jobs_pay_frequency_check CHECK (pay_frequency IN ('per_shift', 'weekly', 'biweekly', 'semimonthly', 'monthly')),
+    CONSTRAINT jobs_last_payday_check CHECK (
+        (pay_frequency IS NULL AND last_payday IS NULL)
+        OR (pay_frequency = 'per_shift' AND last_payday IS NULL)
+        OR (pay_frequency IN ('weekly', 'biweekly', 'semimonthly', 'monthly') AND last_payday IS NOT NULL)
+    ),
+    CONSTRAINT jobs_check_amounts_check CHECK (check_take_home >= 0 AND check_gross >= 0),
+    CONSTRAINT jobs_check_needs_payday_check CHECK ((check_take_home IS NULL AND check_gross IS NULL) OR last_payday IS NOT NULL),
+    CONSTRAINT jobs_tips_paid_check CHECK (tips_paid IN ('none', 'cash', 'check'))
 );
 
 
@@ -40,6 +50,19 @@ CREATE TABLE shifts (
     auto_generated BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK ((start_time IS NULL) = (end_time IS NULL))
+);
+
+
+-- What the user entered for a payday (the dates themselves are worked out from
+-- jobs.last_payday). Belongs to its job, like shifts.
+CREATE TABLE paydays (
+    id SERIAL PRIMARY KEY,
+    job_id INT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    pay_date DATE NOT NULL,
+    take_home NUMERIC(12,2) NOT NULL CHECK (take_home >= 0),
+    gross NUMERIC(12,2) CHECK (gross >= 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT paydays_job_date_key UNIQUE (job_id, pay_date)
 );
 
 
@@ -65,3 +88,4 @@ CREATE INDEX events_user_id_event_date_idx ON events (user_id, event_date);
 ALTER TABLE jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shifts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE paydays ENABLE ROW LEVEL SECURITY;

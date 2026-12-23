@@ -130,7 +130,7 @@ def db(test_db_url):
         yield conn
 
 
-JOB_COLUMNS = "id, name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount, gets_tips, color, notes, usual_start, usual_end, work_days, pay_frequency, next_payday"
+JOB_COLUMNS = "id, name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount, gets_tips, color, notes, usual_start, usual_end, work_days, pay_frequency, last_payday, check_take_home, check_gross, tips_paid"
 
 
 @pytest.fixture
@@ -156,16 +156,21 @@ def insert_job(db):
             "usual_end": None,
             "work_days": [],
             "pay_frequency": None,
-            "next_payday": None,
+            "last_payday": None,
+            "check_take_home": None,
+            "check_gross": None,
+            "tips_paid": "none",
             "user_id": USER_A,
         }
         values.update(overrides)
         return db.execute(
             f"""
             INSERT INTO jobs (name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount,
-                              gets_tips, color, notes, usual_start, usual_end, work_days, pay_frequency, next_payday, user_id)
+                              gets_tips, color, notes, usual_start, usual_end, work_days, pay_frequency, last_payday,
+                              check_take_home, check_gross, tips_paid, user_id)
             VALUES (%(name)s, %(job_type)s, %(job_type_detail)s, %(pay_type)s, %(hourly_rate)s, %(salary_amount)s,
-                    %(gets_tips)s, %(color)s, %(notes)s, %(usual_start)s, %(usual_end)s, %(work_days)s::smallint[], %(pay_frequency)s, %(next_payday)s, %(user_id)s)
+                    %(gets_tips)s, %(color)s, %(notes)s, %(usual_start)s, %(usual_end)s, %(work_days)s::smallint[], %(pay_frequency)s, %(last_payday)s,
+                    %(check_take_home)s, %(check_gross)s, %(tips_paid)s, %(user_id)s)
             RETURNING {JOB_COLUMNS}
             """,
             values,

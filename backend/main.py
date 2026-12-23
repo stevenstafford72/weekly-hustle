@@ -120,15 +120,34 @@ class JobCreate(BaseModel):
     # hours, the app creates real shifts for them (see /schedule/fill).
     work_days: list[int] = Field(default_factory=list)
 
-    # How often this job pays, and a real payday to count from (see paydays.py).
-    pay_frequency: Literal["weekly", "biweekly", "semimonthly", "monthly"] | None = None
-    next_payday: date | None = None
+    # How this job pays. "per_shift" = paid out at the end of each shift, so there are
+    # no paydays; the others need the last payday, and every other payday is counted
+    # from it, forwards and backwards (see paydays.py).
+    pay_frequency: Literal["per_shift", "weekly", "biweekly", "semimonthly", "monthly"] | None = None
+    last_payday: date | None = None
+    # What the user took home on the last payday, and the check before deductions
+    # (optional). Used to estimate the next checks.
+    check_take_home: Decimal | None = Field(default=None, ge=0)
+    check_gross: Decimal | None = Field(default=None, ge=0)
+    # Tips: none, cash (paid out each shift) or on the paycheck. gets_tips is the
+    # same fact as a yes/no and is kept in step with it.
+    tips_paid: Literal["none", "cash", "check"] = "none"
 
     @model_validator(mode="after")
-    def _payday_pair(self):
-        # Mirrors schema.sql: jobs_pay_frequency_check and jobs_payday_pair_check
-        if (self.pay_frequency is None) != (self.next_payday is None):
-            raise ValueError("pay_frequency and next_payday must both be set or both be empty")
+    def _payday_fields(self):
+        # Mirrors schema.sql: jobs_last_payday_check, jobs_check_needs_payday_check
+        if self.pay_frequency in ("weekly", "biweekly", "semimonthly", "monthly"):
+            if self.last_payday is None:
+                raise ValueError("last_payday is needed when the job is paid on a schedule")
+        elif self.last_payday is not None:
+            raise ValueError("last_payday only goes with a weekly, bi-weekly, semi-monthly or monthly pay schedule")
+        if self.last_payday is None:
+            self.check_take_home = None
+            self.check_gross = None
+        # an older client that only sends gets_tips means cash tips
+        if self.tips_paid == "none" and self.gets_tips:
+            self.tips_paid = "cash"
+        self.gets_tips = self.tips_paid != "none"
         return self
 
     @field_validator("work_days")
@@ -174,7 +193,8 @@ class Job(JobCreate):
 # f-strings that use it are not an injection risk.
 JOB_COLUMNS = (
     "id, name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount, "
-    "gets_tips, color, notes, usual_start, usual_end, work_days, pay_frequency, next_payday"
+    "gets_tips, color, notes, usual_start, usual_end, work_days, pay_frequency, last_payday, "
+    "check_take_home, check_gross, tips_paid"
 )
 
 class ShiftCreate(BaseModel):
@@ -280,12 +300,14 @@ def create_job(job: JobCreate, conn: DbConn, user: CurrentUser):
     row = conn.execute(
         f"""
         INSERT INTO jobs (name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount,
-                          gets_tips, color, notes, usual_start, usual_end, work_days, pay_frequency, next_payday, user_id)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::smallint[], %s, %s, %s)
+                          gets_tips, color, notes, usual_start, usual_end, work_days, pay_frequency, last_payday,
+                          check_take_home, check_gross, tips_paid, user_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::smallint[], %s, %s, %s, %s, %s, %s)
         RETURNING {JOB_COLUMNS}
         """,
         (job.name, job.job_type, job.job_type_detail, job.pay_type, job.hourly_rate, job.salary_amount,
-         job.gets_tips, job.color, job.notes, job.usual_start, job.usual_end, job.work_days, job.pay_frequency, job.next_payday, user),
+         job.gets_tips, job.color, job.notes, job.usual_start, job.usual_end, job.work_days, job.pay_frequency, job.last_payday,
+         job.check_take_home, job.check_gross, job.tips_paid, user),
     ).fetchone()
     return row
 
@@ -305,14 +327,16 @@ def update_job(job_id: int, job: JobCreate, conn: DbConn, user: CurrentUser):
                 THEN NULL
                 ELSE schedule_filled_until
             END,
-            work_days = %s::smallint[], pay_frequency = %s, next_payday = %s
+            work_days = %s::smallint[], pay_frequency = %s, last_payday = %s,
+            check_take_home = %s, check_gross = %s, tips_paid = %s
         WHERE id = %s AND user_id = %s
         RETURNING {JOB_COLUMNS}
         """,
         (job.name, job.job_type, job.job_type_detail, job.pay_type, job.hourly_rate, job.salary_amount,
          job.gets_tips, job.color, job.notes, job.usual_start, job.usual_end,
          job.work_days, job.work_days, job.usual_start, job.usual_end, job.work_days,
-         job.pay_frequency, job.next_payday, job_id, user),
+         job.pay_frequency, job.last_payday, job.check_take_home, job.check_gross, job.tips_paid,
+         job_id, user),
     ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Job not found")

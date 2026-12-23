@@ -532,10 +532,30 @@ def test_migration_010_keeps_existing_rows_with_no_schedule(scratch_schema):
 MIGRATION_011 = BACKEND / "migrations" / "011_pay_schedule.sql"
 
 
+def undo_012(conn):
+    """Take a schema.sql database back to how 011 left it (next_payday, no 012 additions)."""
+    conn.execute("DROP TABLE paydays")
+    for name in ("jobs_tips_paid_check", "jobs_check_needs_payday_check", "jobs_check_amounts_check",
+                 "jobs_last_payday_check", "jobs_pay_frequency_check"):
+        conn.execute(f"ALTER TABLE jobs DROP CONSTRAINT {name}")
+    for column in ("check_take_home", "check_gross", "tips_paid"):
+        conn.execute(f"ALTER TABLE jobs DROP COLUMN {column}")
+    conn.execute("ALTER TABLE jobs RENAME COLUMN last_payday TO next_payday")
+    conn.execute(
+        "ALTER TABLE jobs ADD CONSTRAINT jobs_pay_frequency_check "
+        "CHECK (pay_frequency IN ('weekly', 'biweekly', 'semimonthly', 'monthly'))"
+    )
+    conn.execute(
+        "ALTER TABLE jobs ADD CONSTRAINT jobs_payday_pair_check "
+        "CHECK ((pay_frequency IS NULL) = (next_payday IS NULL))"
+    )
+
+
 def make_pre_011_db(conn, name):
-    """schema.sql without the 011 columns and constraints. Returns the schema.sql snapshot."""
+    """schema.sql without 011 and 012. Returns the schema.sql snapshot."""
     load_schema(conn)
     expected = schema_check.snapshot(conn, name)
+    undo_012(conn)
     conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_payday_pair_check")
     conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_pay_frequency_check")
     conn.execute("ALTER TABLE jobs DROP COLUMN pay_frequency")
@@ -543,12 +563,14 @@ def make_pre_011_db(conn, name):
     return expected
 
 
-def test_migration_011_matches_schema_sql_and_is_rerunnable(scratch_schema):
+def test_migration_011_then_012_match_schema_sql_and_are_rerunnable(scratch_schema):
     conn = scratch_schema.conn
     expected = make_pre_011_db(conn, scratch_schema.name)
 
-    conn.execute(MIGRATION_011.read_text())
-    conn.execute(MIGRATION_011.read_text())
+    for _ in range(2):
+        conn.execute(MIGRATION_011.read_text())
+    for _ in range(2):
+        conn.execute(MIGRATION_012.read_text())
 
     assert schema_check.diff(expected, schema_check.snapshot(conn, scratch_schema.name)) == []
 
@@ -562,3 +584,47 @@ def test_migration_011_keeps_existing_jobs_without_a_pay_schedule(scratch_schema
 
     job = conn.execute("SELECT pay_frequency, next_payday FROM jobs").fetchone()
     assert job["pay_frequency"] is None and job["next_payday"] is None
+
+
+# --- 012: how a job pays, last payday, take-home, paydays ----------------------------
+
+MIGRATION_012 = BACKEND / "migrations" / "012_pay_how_and_paydays.sql"
+
+
+def make_pre_012_db(conn, name):
+    """schema.sql as 011 left it. Returns the schema.sql snapshot."""
+    load_schema(conn)
+    expected = schema_check.snapshot(conn, name)
+    undo_012(conn)
+    return expected
+
+
+def test_migration_012_matches_schema_sql_and_is_rerunnable(scratch_schema):
+    conn = scratch_schema.conn
+    expected = make_pre_012_db(conn, scratch_schema.name)
+
+    conn.execute(MIGRATION_012.read_text())
+    conn.execute(MIGRATION_012.read_text())
+
+    assert schema_check.diff(expected, schema_check.snapshot(conn, scratch_schema.name)) == []
+
+
+def test_migration_012_keeps_the_saved_payday_and_maps_tips(scratch_schema):
+    conn = scratch_schema.conn
+    make_pre_012_db(conn, scratch_schema.name)
+    conn.execute(
+        "INSERT INTO jobs (name, pay_type, gets_tips, pay_frequency, next_payday) VALUES "
+        "('Sams Club', 'hourly', FALSE, 'biweekly', '2026-12-31'), ('Valet', 'per_gig', TRUE, NULL, NULL)"
+    )
+
+    conn.execute(MIGRATION_012.read_text())
+    conn.execute(MIGRATION_012.read_text())
+
+    rows = conn.execute(
+        "SELECT name, pay_frequency, last_payday, tips_paid, check_take_home FROM jobs ORDER BY id"
+    ).fetchall()
+    assert [(r["name"], r["pay_frequency"], str(r["last_payday"]) if r["last_payday"] else None, r["tips_paid"], r["check_take_home"])
+            for r in rows] == [
+        ("Sams Club", "biweekly", "2026-12-31", "none", None),
+        ("Valet", None, None, "cash", None),
+    ]

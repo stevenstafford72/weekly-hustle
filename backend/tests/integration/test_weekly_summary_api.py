@@ -50,7 +50,7 @@ def test_summary_ignores_other_users_shifts(client, db, insert_job):
 
 def test_summary_lists_the_weeks_paydays_with_an_estimate(client, db, insert_job):
     sams = insert_job(name="Sams Club", hourly_rate=Decimal("20.00"), pay_frequency="biweekly",
-                      next_payday=date(2026, 12, 31))
+                      last_payday=date(2026, 12, 31))
     add_shift(db, sams["id"], "2026-12-20")  # after the previous payday (Dec 17): counts
     add_shift(db, sams["id"], "2026-12-28")
 

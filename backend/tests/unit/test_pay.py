@@ -7,7 +7,7 @@ TODAY = date(2026, 12, 23)
 
 
 def job(**kw):
-    base = {"id": 1, "name": "Job", "color": None, "pay_frequency": None, "next_payday": None, "pay_type": "hourly", "hourly_rate": Decimal("20.00"), "salary_amount": None, "work_days": []}
+    base = {"id": 1, "name": "Job", "color": None, "pay_frequency": None, "last_payday": None, "pay_type": "hourly", "hourly_rate": Decimal("20.00"), "salary_amount": None, "work_days": []}
     base.update(kw)
     return base
 
@@ -85,7 +85,7 @@ def test_week_summary_without_a_salary_job_has_no_salary_section():
 
 
 def test_payday_estimate_adds_the_shifts_since_the_previous_payday():
-    sams = job(name="Sams Club", color=None, pay_frequency="biweekly", next_payday=date(2026, 12, 31))
+    sams = job(name="Sams Club", color=None, pay_frequency="biweekly", last_payday=date(2026, 12, 31))
     shifts = [
         shift(shift_date=date(2026, 12, 17)),  # on the previous payday: counts for the next check
         shift(shift_date=date(2026, 12, 30)),  # day before payday: counts

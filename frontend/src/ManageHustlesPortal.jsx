@@ -5,8 +5,16 @@ import { HUSTLE_COLORS, defaultColorFor, sortJobs } from "./hustleColor";
 import { START_OPTIONS, formatClock } from "./timePicker";
 import { PAY_TYPES, amountPayload, jobTypeDetailPayload, payTypeInfo, validateAmount } from "./payTypes";
 import { timeToMinutes, usualHoursPayload, validateUsualHours } from "./usualHours";
-import { PAY_FREQUENCIES, paySchedulePayload, validatePaySchedule } from "./paySchedule";
+import {
+  PAY_FREQUENCIES,
+  TIPS_PAID,
+  hasPaydays,
+  paySchedulePayload,
+  salaryBreakdown,
+  validatePaySchedule,
+} from "./paySchedule";
 import { WEEKDAYS, describeDays, toggleDay, validateSchedule } from "./workDays";
+import { toDateString } from "./week";
 
 export default function ManageHustlesPortal({
   jobs = [],
@@ -213,7 +221,10 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
     usual_end: timeToMinutes(initial.usual_end) ?? "",
     work_days: initial.work_days ?? [],
     pay_frequency: initial.pay_frequency ?? "",
-    next_payday: initial.next_payday ?? "",
+    last_payday: initial.last_payday ?? "",
+    check_take_home: initial.check_take_home ?? "",
+    check_gross: initial.check_gross ?? "",
+    tips_paid: initial.tips_paid ?? (initial.gets_tips ? "cash" : "none"),
   }));
   const [colorChosen, setColorChosen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -268,14 +279,20 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
       return;
     }
 
-    const paydayProblem = validatePaySchedule(form.pay_frequency, form.next_payday);
+    const paydayProblem = validatePaySchedule(
+      form.pay_frequency,
+      form.last_payday,
+      form.check_take_home,
+      form.check_gross,
+      toDateString(new Date())
+    );
     if (paydayProblem) {
       setLocalError(paydayProblem);
       return;
     }
 
     onSave({
-      ...paySchedulePayload(form.pay_frequency, form.next_payday),
+      ...paySchedulePayload(form.pay_frequency, form.last_payday, form.check_take_home, form.check_gross),
       work_days: form.work_days,
       ...usualHoursPayload(form.usual_start, form.usual_end), // PUT overwrites the whole job
       name,
@@ -283,7 +300,7 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
       ...jobTypeDetailPayload(form.job_type, form.job_type_detail),
       pay_type: form.pay_type,
       ...amountPayload(form.pay_type, form),
-      gets_tips: form.gets_tips, // no field for it yet; keep what is saved
+      tips_paid: form.tips_paid,
       color: form.color,
       notes: form.notes.trim(),
     });
@@ -439,9 +456,9 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
 
       <div className="shift-field">
         <div className="hm-usual">
-          <div className="hm-usual-field">
+          <div className="hm-usual-field hm-wide">
             <label htmlFor="hm-pay-frequency" className="shift-label">
-              How often you're paid <span className="hm-optional">optional</span>
+              How often you get paid <span className="hm-optional">optional</span>
             </label>
             <select
               id="hm-pay-frequency"
@@ -457,22 +474,77 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
               ))}
             </select>
           </div>
-          <div className="hm-usual-field">
-            <label htmlFor="hm-next-payday" className="shift-label">
-              Next payday
-            </label>
-            <input
-              id="hm-next-payday"
-              type="date"
-              className="shift-input"
-              value={form.next_payday}
-              onChange={(e) => set("next_payday", e.target.value)}
-            />
-          </div>
-          <p className="hm-hint hm-usual-hint">
-            With these, the board lists each payday and estimates the check from the shifts since the last one, before taxes.
-          </p>
+          {hasPaydays(form.pay_frequency) && (
+            <>
+              <div className="hm-usual-field">
+                <label htmlFor="hm-last-payday" className="shift-label">
+                  Your last payday
+                </label>
+                <input
+                  id="hm-last-payday"
+                  type="date"
+                  className="shift-input"
+                  max={toDateString(new Date())}
+                  value={form.last_payday}
+                  onChange={(e) => set("last_payday", e.target.value)}
+                />
+              </div>
+              <div className="hm-usual-field">
+                <label htmlFor="hm-take-home" className="shift-label">
+                  What you took home <span className="hm-optional">optional</span>
+                </label>
+                <input
+                  id="hm-take-home"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  placeholder="$ on that day"
+                  className="shift-input"
+                  value={form.check_take_home}
+                  onChange={(e) => set("check_take_home", e.target.value)}
+                />
+              </div>
+              {form.pay_type !== "salary" && (
+                <div className="hm-usual-field">
+                  <label htmlFor="hm-check-gross" className="shift-label">
+                    Before taxes <span className="hm-optional">optional</span>
+                  </label>
+                  <input
+                    id="hm-check-gross"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    placeholder="$ from your pay stub"
+                    className="shift-input"
+                    value={form.check_gross}
+                    onChange={(e) => set("check_gross", e.target.value)}
+                  />
+                </div>
+              )}
+            </>
+          )}
+          <p className="hm-hint hm-usual-hint">{payHint(form)}</p>
         </div>
+      </div>
+
+      <div className="shift-field">
+        <label htmlFor="hm-tips-paid" className="shift-label">
+          Tips
+        </label>
+        <select
+          id="hm-tips-paid"
+          className="shift-input"
+          value={form.tips_paid}
+          onChange={(e) => set("tips_paid", e.target.value)}
+        >
+          {TIPS_PAID.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="shift-field">
@@ -583,6 +655,32 @@ const EMPTY_JOB = {
   usual_end: null,
   work_days: [],
   pay_frequency: null,
-  next_payday: null,
+  last_payday: null,
+  check_take_home: null,
+  check_gross: null,
+  tips_paid: "none",
 };
+
+const dollars = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
+
+// The line under the pay schedule: what the app will do with it. For a salary it
+// shows the maths of one check, so a deduction like insurance is easy to see.
+function payHint(form) {
+  if (!form.pay_frequency) return "Say how you get paid and the app lists your paydays and estimates each check.";
+  if (!hasPaydays(form.pay_frequency)) {
+    return "Paid at the end of each shift, so there are no paydays. Enter what you made on each shift's card.";
+  }
+  if (form.pay_type === "salary") {
+    const parts = salaryBreakdown(form.salary_amount, form.pay_frequency, form.check_take_home);
+    if (parts && parts.takenOut !== null) {
+      return `${dollars(Number(form.salary_amount))} a year is ${dollars(parts.gross)} a check before taxes. You took home ${dollars(Number(form.check_take_home))}, so about ${dollars(parts.takenOut)} (${parts.percent}%) is taken out for taxes, insurance and the rest. Future checks use your take-home.`;
+    }
+    if (parts) {
+      return `${dollars(Number(form.salary_amount))} a year is ${dollars(parts.gross)} a check before taxes. Add what you took home and the app shows the rest.`;
+    }
+    return "Add your yearly salary above, and the app splits it into checks.";
+  }
+  return "Each check is estimated from your shifts since the last payday × your rate, then the share you took home last time. Add before taxes to get that share.";
+}
+
 

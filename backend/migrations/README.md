@@ -44,6 +44,7 @@ Run it after every migration and before a release.
 | 009 | `009_jobs_salary_amount_and_job_type_detail.sql` | Adds `jobs.salary_amount` (yearly pay of a salary job, moved out of `hourly_rate` for existing salary rows) and `jobs.job_type_detail` (what "Other" work is) | pending | pending | #102 |
 | 010 | `010_weekly_schedule.sql` | Adds `jobs.work_days` (days of the week a job is worked), `jobs.schedule_filled_until` and `shifts.auto_generated`, with checks (valid days; a schedule needs usual hours) | pending | pending | #103 |
 | 011 | `011_pay_schedule.sql` | Adds `jobs.pay_frequency` (weekly, biweekly, semimonthly, monthly) and `jobs.next_payday`, set together or not at all | pending | pending | #105 |
+| 012 | `012_pay_how_and_paydays.sql` | Renames `jobs.next_payday` to `last_payday`, adds `per_shift` to `pay_frequency`, `jobs.check_take_home` / `check_gross`, `jobs.tips_paid`, and the `paydays` table (what the user entered for a payday) | pending | pending | #108 |
 
 ## Claiming existing rows (before 008)
 
