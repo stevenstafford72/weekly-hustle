@@ -3,8 +3,10 @@
 Money is whole cents. Tips are not counted yet. Unit-tested in tests/unit/test_pay.py.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+
+from paydays import paydays_between
 
 WORKDAYS_IF_UNSET = 5  # a salary with no days picked is split over a Mon-Fri week
 WEEKS_PER_YEAR = 52
@@ -63,7 +65,7 @@ def week_summary(start: date, end: date, jobs: list[dict], shifts: list[dict], t
 
     for shift in shifts:
         job = by_id.get(shift["job_id"])
-        if job is None or shift["status"] == "cancelled":
+        if job is None or shift["status"] == "cancelled" or not start <= shift["shift_date"] <= end:
             continue
         bucket = salary if job["pay_type"] == "salary" else hustle
         cents = shift_pay_cents(job, shift)
@@ -82,4 +84,39 @@ def week_summary(start: date, end: date, jobs: list[dict], shifts: list[dict], t
             "planned_cents": sum(p["planned_cents"] for p in parts),
             "made_cents": sum(p["made_cents"] for p in parts),
         },
+        "paydays": payday_estimates(start, end, jobs, shifts),
     }
+
+
+# How far back to look for the payday before one (the longest pay period is a month)
+LOOKBACK_DAYS = 62
+
+
+def payday_estimates(start: date, end: date, jobs: list[dict], shifts: list[dict]) -> list[dict]:
+    """Each payday that falls in start..end with an estimate of the check.
+
+    The estimate is the pay for the job's shifts from the previous payday up to the
+    day before this one, before taxes. `shifts` must reach back LOOKBACK_DAYS before start.
+    """
+    result = []
+    for job in jobs:
+        if not job.get("pay_frequency") or not job.get("next_payday"):
+            continue
+        frequency, anchor = job["pay_frequency"], job["next_payday"]
+        for payday in paydays_between(frequency, anchor, start, end):
+            before = paydays_between(frequency, anchor, payday - timedelta(days=LOOKBACK_DAYS), payday - timedelta(days=1))
+            period_start = before[-1] if before else payday - timedelta(days=LOOKBACK_DAYS)
+            cents = sum(
+                shift_pay_cents(job, s)
+                for s in shifts
+                if s["job_id"] == job["id"] and s["status"] != "cancelled"
+                and period_start <= s["shift_date"] < payday
+            )
+            result.append({
+                "job_id": job["id"],
+                "job_name": job["name"],
+                "color": job["color"],
+                "date": payday.isoformat(),
+                "estimate_cents": cents,
+            })
+    return sorted(result, key=lambda p: (p["date"], p["job_id"]))

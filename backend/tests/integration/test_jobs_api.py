@@ -4,12 +4,12 @@ Each test exercises one endpoint and checks one behavior (Arrange / Act / Assert
 Data is arranged with SQL (insert_job / db), never through another endpoint.
 """
 
-from datetime import time
+from datetime import date, time
 from decimal import Decimal
 
 import pytest
 
-JOB_COLUMNS = "id, name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount, gets_tips, color, notes, usual_start, usual_end, work_days"
+JOB_COLUMNS = "id, name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount, gets_tips, color, notes, usual_start, usual_end, work_days, pay_frequency, next_payday"
 
 
 @pytest.fixture
@@ -32,6 +32,8 @@ def full_job():
         "usual_start": "08:00:00",
         "usual_end": "16:00:00",
         "work_days": [0, 2, 4],
+        "pay_frequency": "biweekly",
+        "next_payday": "2026-12-31",
     }
 
 
@@ -42,6 +44,7 @@ def as_db_values(job):
         "hourly_rate": Decimal(job["hourly_rate"]),
         "usual_start": time.fromisoformat(job["usual_start"]),
         "usual_end": time.fromisoformat(job["usual_end"]),
+        "next_payday": date.fromisoformat(job["next_payday"]),
     }
 
 

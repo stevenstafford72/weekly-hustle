@@ -1,5 +1,6 @@
 import "./EarningsReport.css";
 import { formatMoney, ringFraction, visibleSections } from "./earnings";
+import { formatPayday } from "./paySchedule";
 
 const SIZE = 140; // sizes as in the T1 design
 const STROKE = 9;
@@ -73,6 +74,7 @@ export default function EarningsReport({ summary, status = "ready", onRetry, isS
   }
 
   const { hustle, salary, total } = summary;
+  const paydays = summary.paydays ?? [];
   const show = visibleSections(summary);
   const stillToEarn = hustle.planned_cents - hustle.made_cents;
 
@@ -114,6 +116,20 @@ export default function EarningsReport({ summary, status = "ready", onRetry, isS
                 {formatMoney(salary.made_cents)} of {formatMoney(salary.planned_cents)} this week
               </div>
             </div>
+          )}
+
+          {paydays.length > 0 && (
+            <>
+              {(show.ring || salary) && <div className="er-rule" />}
+              <div className="er-paydays">
+                <div className="er-eyebrow">{paydays.length === 1 ? "Payday this week" : "Paydays this week"}</div>
+                {paydays.map((p) => (
+                  <div className="er-line" key={`${p.job_id}-${p.date}`}>
+                    <b>{formatPayday(p.date)}</b> · {p.job_name} · about {formatMoney(p.estimate_cents)}
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </div>
 

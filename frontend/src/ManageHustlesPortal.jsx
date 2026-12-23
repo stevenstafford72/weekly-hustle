@@ -5,6 +5,7 @@ import { HUSTLE_COLORS, defaultColorFor, sortJobs } from "./hustleColor";
 import { START_OPTIONS, formatClock } from "./timePicker";
 import { PAY_TYPES, amountPayload, jobTypeDetailPayload, payTypeInfo, validateAmount } from "./payTypes";
 import { timeToMinutes, usualHoursPayload, validateUsualHours } from "./usualHours";
+import { PAY_FREQUENCIES, paySchedulePayload, validatePaySchedule } from "./paySchedule";
 import { WEEKDAYS, describeDays, toggleDay, validateSchedule } from "./workDays";
 
 export default function ManageHustlesPortal({
@@ -211,6 +212,8 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
     usual_start: timeToMinutes(initial.usual_start) ?? "",
     usual_end: timeToMinutes(initial.usual_end) ?? "",
     work_days: initial.work_days ?? [],
+    pay_frequency: initial.pay_frequency ?? "",
+    next_payday: initial.next_payday ?? "",
   }));
   const [colorChosen, setColorChosen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -265,7 +268,14 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
       return;
     }
 
+    const paydayProblem = validatePaySchedule(form.pay_frequency, form.next_payday);
+    if (paydayProblem) {
+      setLocalError(paydayProblem);
+      return;
+    }
+
     onSave({
+      ...paySchedulePayload(form.pay_frequency, form.next_payday),
       work_days: form.work_days,
       ...usualHoursPayload(form.usual_start, form.usual_end), // PUT overwrites the whole job
       name,
@@ -428,6 +438,44 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
       </div>
 
       <div className="shift-field">
+        <div className="hm-usual">
+          <div className="hm-usual-field">
+            <label htmlFor="hm-pay-frequency" className="shift-label">
+              How often you're paid <span className="hm-optional">optional</span>
+            </label>
+            <select
+              id="hm-pay-frequency"
+              className="shift-input"
+              value={form.pay_frequency}
+              onChange={(e) => set("pay_frequency", e.target.value)}
+            >
+              <option value="">Not set</option>
+              {PAY_FREQUENCIES.map((f) => (
+                <option key={f.value} value={f.value}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="hm-usual-field">
+            <label htmlFor="hm-next-payday" className="shift-label">
+              Next payday
+            </label>
+            <input
+              id="hm-next-payday"
+              type="date"
+              className="shift-input"
+              value={form.next_payday}
+              onChange={(e) => set("next_payday", e.target.value)}
+            />
+          </div>
+          <p className="hm-hint hm-usual-hint">
+            With these, the board lists each payday and estimates the check from the shifts since the last one, before taxes.
+          </p>
+        </div>
+      </div>
+
+      <div className="shift-field">
         <label htmlFor="hm-notes" className="shift-label">
           Notes <span className="hm-optional">optional</span>
         </label>
@@ -534,5 +582,7 @@ const EMPTY_JOB = {
   usual_start: null,
   usual_end: null,
   work_days: [],
+  pay_frequency: null,
+  next_payday: null,
 };
 

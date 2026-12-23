@@ -14,7 +14,7 @@ from psycopg import sql
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from pay import week_summary
+from pay import LOOKBACK_DAYS, week_summary
 from schedule import SCHEDULE_WEEKS, schedule_dates, shift_minutes
 
 load_dotenv()
@@ -120,6 +120,17 @@ class JobCreate(BaseModel):
     # hours, the app creates real shifts for them (see /schedule/fill).
     work_days: list[int] = Field(default_factory=list)
 
+    # How often this job pays, and a real payday to count from (see paydays.py).
+    pay_frequency: Literal["weekly", "biweekly", "semimonthly", "monthly"] | None = None
+    next_payday: date | None = None
+
+    @model_validator(mode="after")
+    def _payday_pair(self):
+        # Mirrors schema.sql: jobs_pay_frequency_check and jobs_payday_pair_check
+        if (self.pay_frequency is None) != (self.next_payday is None):
+            raise ValueError("pay_frequency and next_payday must both be set or both be empty")
+        return self
+
     @field_validator("work_days")
     @classmethod
     def _valid_work_days(cls, days):
@@ -163,7 +174,7 @@ class Job(JobCreate):
 # f-strings that use it are not an injection risk.
 JOB_COLUMNS = (
     "id, name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount, "
-    "gets_tips, color, notes, usual_start, usual_end, work_days"
+    "gets_tips, color, notes, usual_start, usual_end, work_days, pay_frequency, next_payday"
 )
 
 class ShiftCreate(BaseModel):
@@ -269,12 +280,12 @@ def create_job(job: JobCreate, conn: DbConn, user: CurrentUser):
     row = conn.execute(
         f"""
         INSERT INTO jobs (name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount,
-                          gets_tips, color, notes, usual_start, usual_end, work_days, user_id)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::smallint[], %s)
+                          gets_tips, color, notes, usual_start, usual_end, work_days, pay_frequency, next_payday, user_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::smallint[], %s, %s, %s)
         RETURNING {JOB_COLUMNS}
         """,
         (job.name, job.job_type, job.job_type_detail, job.pay_type, job.hourly_rate, job.salary_amount,
-         job.gets_tips, job.color, job.notes, job.usual_start, job.usual_end, job.work_days, user),
+         job.gets_tips, job.color, job.notes, job.usual_start, job.usual_end, job.work_days, job.pay_frequency, job.next_payday, user),
     ).fetchone()
     return row
 
@@ -294,13 +305,14 @@ def update_job(job_id: int, job: JobCreate, conn: DbConn, user: CurrentUser):
                 THEN NULL
                 ELSE schedule_filled_until
             END,
-            work_days = %s::smallint[]
+            work_days = %s::smallint[], pay_frequency = %s, next_payday = %s
         WHERE id = %s AND user_id = %s
         RETURNING {JOB_COLUMNS}
         """,
         (job.name, job.job_type, job.job_type_detail, job.pay_type, job.hourly_rate, job.salary_amount,
          job.gets_tips, job.color, job.notes, job.usual_start, job.usual_end,
-         job.work_days, job.work_days, job.usual_start, job.usual_end, job.work_days, job_id, user),
+         job.work_days, job.work_days, job.usual_start, job.usual_end, job.work_days,
+         job.pay_frequency, job.next_payday, job_id, user),
     ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Job not found")
@@ -446,7 +458,7 @@ def weekly_summary(start: date, end: date, conn: DbConn, user: CurrentUser, toda
         FROM shifts s JOIN jobs j ON j.id = s.job_id
         WHERE j.user_id = %s AND s.shift_date BETWEEN %s AND %s
         """,
-        (user, start, end),
+        (user, start - timedelta(days=LOOKBACK_DAYS), end),
     ).fetchall()
     return week_summary(start, end, jobs, shifts, today or date.today())
 

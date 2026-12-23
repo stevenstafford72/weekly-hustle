@@ -7,7 +7,7 @@ TODAY = date(2026, 12, 23)
 
 
 def job(**kw):
-    base = {"id": 1, "pay_type": "hourly", "hourly_rate": Decimal("20.00"), "salary_amount": None, "work_days": []}
+    base = {"id": 1, "name": "Job", "color": None, "pay_frequency": None, "next_payday": None, "pay_type": "hourly", "hourly_rate": Decimal("20.00"), "salary_amount": None, "work_days": []}
     base.update(kw)
     return base
 
@@ -82,3 +82,24 @@ def test_week_summary_without_a_salary_job_has_no_salary_section():
 
     assert result["salary"] is None
     assert result["total"] == {"planned_cents": 0, "made_cents": 0}
+
+
+def test_payday_estimate_adds_the_shifts_since_the_previous_payday():
+    sams = job(name="Sams Club", color=None, pay_frequency="biweekly", next_payday=date(2026, 12, 31))
+    shifts = [
+        shift(shift_date=date(2026, 12, 17)),  # on the previous payday: counts for the next check
+        shift(shift_date=date(2026, 12, 30)),  # day before payday: counts
+        shift(shift_date=date(2026, 12, 31)),  # payday itself: next check
+        shift(shift_date=date(2026, 12, 16)),  # before the previous payday: an earlier check
+        shift(shift_date=date(2026, 12, 20), status="cancelled"),
+    ]
+
+    result = week_summary(date(2026, 12, 28), date(2027, 1, 3), [sams], shifts, TODAY)
+
+    assert result["paydays"] == [
+        {"job_id": 1, "job_name": "Sams Club", "color": None, "date": "2026-12-31", "estimate_cents": 16000}
+    ]
+
+
+def test_jobs_without_a_pay_schedule_have_no_paydays():
+    assert week_summary(date(2026, 12, 21), date(2026, 12, 27), [job()], [], TODAY)["paydays"] == []

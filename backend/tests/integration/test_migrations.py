@@ -525,3 +525,40 @@ def test_migration_010_keeps_existing_rows_with_no_schedule(scratch_schema):
     shift = conn.execute("SELECT auto_generated FROM shifts").fetchone()
     assert job["work_days"] == [] and job["schedule_filled_until"] is None
     assert shift["auto_generated"] is False
+
+
+# --- 011: pay schedule --------------------------------------------------------------
+
+MIGRATION_011 = BACKEND / "migrations" / "011_pay_schedule.sql"
+
+
+def make_pre_011_db(conn, name):
+    """schema.sql without the 011 columns and constraints. Returns the schema.sql snapshot."""
+    load_schema(conn)
+    expected = schema_check.snapshot(conn, name)
+    conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_payday_pair_check")
+    conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_pay_frequency_check")
+    conn.execute("ALTER TABLE jobs DROP COLUMN pay_frequency")
+    conn.execute("ALTER TABLE jobs DROP COLUMN next_payday")
+    return expected
+
+
+def test_migration_011_matches_schema_sql_and_is_rerunnable(scratch_schema):
+    conn = scratch_schema.conn
+    expected = make_pre_011_db(conn, scratch_schema.name)
+
+    conn.execute(MIGRATION_011.read_text())
+    conn.execute(MIGRATION_011.read_text())
+
+    assert schema_check.diff(expected, schema_check.snapshot(conn, scratch_schema.name)) == []
+
+
+def test_migration_011_keeps_existing_jobs_without_a_pay_schedule(scratch_schema):
+    conn = scratch_schema.conn
+    make_pre_011_db(conn, scratch_schema.name)
+    conn.execute("INSERT INTO jobs (name, pay_type) VALUES ('Valet', 'per_gig')")
+
+    conn.execute(MIGRATION_011.read_text())
+
+    job = conn.execute("SELECT pay_frequency, next_payday FROM jobs").fetchone()
+    assert job["pay_frequency"] is None and job["next_payday"] is None

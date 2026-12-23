@@ -43,6 +43,7 @@ Run it after every migration and before a release.
 | 008 | `008_require_user_id.sql` | Makes `jobs.user_id` and `events.user_id` NOT NULL; refuses while any row has no owner | 2026-12-22 | 2026-12-22 | #92 |
 | 009 | `009_jobs_salary_amount_and_job_type_detail.sql` | Adds `jobs.salary_amount` (yearly pay of a salary job, moved out of `hourly_rate` for existing salary rows) and `jobs.job_type_detail` (what "Other" work is) | pending | pending | #102 |
 | 010 | `010_weekly_schedule.sql` | Adds `jobs.work_days` (days of the week a job is worked), `jobs.schedule_filled_until` and `shifts.auto_generated`, with checks (valid days; a schedule needs usual hours) | pending | pending | #103 |
+| 011 | `011_pay_schedule.sql` | Adds `jobs.pay_frequency` (weekly, biweekly, semimonthly, monthly) and `jobs.next_payday`, set together or not at all | pending | pending | #105 |
 
 ## Claiming existing rows (before 008)
 

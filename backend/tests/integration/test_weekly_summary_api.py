@@ -1,6 +1,6 @@
 """Integration tests for GET /weekly-summary."""
 
-from datetime import time
+from datetime import date, time
 from decimal import Decimal
 
 from auth_stub import USER_B
@@ -46,3 +46,16 @@ def test_summary_ignores_other_users_shifts(client, db, insert_job):
     body = client.get(f"/weekly-summary?{RANGE}").json()
 
     assert body["hustle"]["shifts"] == 0
+
+
+def test_summary_lists_the_weeks_paydays_with_an_estimate(client, db, insert_job):
+    sams = insert_job(name="Sams Club", hourly_rate=Decimal("20.00"), pay_frequency="biweekly",
+                      next_payday=date(2026, 12, 31))
+    add_shift(db, sams["id"], "2026-12-20")  # after the previous payday (Dec 17): counts
+    add_shift(db, sams["id"], "2026-12-28")
+
+    body = client.get("/weekly-summary?start=2026-12-28&end=2027-01-03&today=2026-12-30").json()
+
+    assert body["paydays"] == [
+        {"job_id": sams["id"], "job_name": "Sams Club", "color": None, "date": "2026-12-31", "estimate_cents": 16000}
+    ]

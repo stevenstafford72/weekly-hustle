@@ -13,12 +13,16 @@ CREATE TABLE jobs (
     usual_end TIME,
     work_days SMALLINT[] NOT NULL DEFAULT '{}',
     schedule_filled_until DATE,
+    pay_frequency TEXT,
+    next_payday DATE,
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT jobs_usual_hours_pair_check CHECK ((usual_start IS NULL) = (usual_end IS NULL)),
     CONSTRAINT jobs_usual_hours_differ_check CHECK (usual_start <> usual_end),
     CONSTRAINT jobs_work_days_check CHECK (work_days <@ ARRAY[0, 1, 2, 3, 4, 5, 6]::smallint[]),
-    CONSTRAINT jobs_work_days_need_hours_check CHECK (cardinality(work_days) = 0 OR usual_start IS NOT NULL)
+    CONSTRAINT jobs_work_days_need_hours_check CHECK (cardinality(work_days) = 0 OR usual_start IS NOT NULL),
+    CONSTRAINT jobs_pay_frequency_check CHECK (pay_frequency IN ('weekly', 'biweekly', 'semimonthly', 'monthly')),
+    CONSTRAINT jobs_payday_pair_check CHECK ((pay_frequency IS NULL) = (next_payday IS NULL))
 );
 
 

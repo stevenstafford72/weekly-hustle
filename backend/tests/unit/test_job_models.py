@@ -240,3 +240,21 @@ def test_work_days_need_usual_hours(job_payload):
 
     with pytest.raises(ValidationError):
         JobCreate(**job_payload)
+
+
+def test_pay_frequency_and_next_payday_come_together(job_payload):
+    job_payload.update(pay_frequency="biweekly", next_payday="2026-12-31")
+    assert JobCreate(**job_payload).pay_frequency == "biweekly"
+
+    for half in ({"pay_frequency": "weekly"}, {"next_payday": "2026-12-31"}):
+        payload = {k: v for k, v in job_payload.items() if k not in ("pay_frequency", "next_payday")}
+        payload.update(half)
+        with pytest.raises(ValidationError):
+            JobCreate(**payload)
+
+
+def test_pay_frequency_must_be_a_known_one(job_payload):
+    job_payload.update(pay_frequency="daily", next_payday="2026-12-31")
+
+    with pytest.raises(ValidationError):
+        JobCreate(**job_payload)
