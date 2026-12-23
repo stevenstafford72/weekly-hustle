@@ -80,3 +80,12 @@ def test_weekly_shifts_returns_what_was_made_tips_and_status(client, db, insert_
         (85.5, 12.25, "completed"),
         (None, 0, "planned"),
     ]
+
+
+def test_weekly_shifts_returns_how_the_job_pays_tips(client, db, insert_job):
+    cash = insert_job(name="Valet", tips_paid="cash")
+    add_shift(db, cash["id"])
+
+    rows = client.get("/weekly-shifts", params=RANGE).json()
+
+    assert rows[0]["tips_paid"] == "cash"

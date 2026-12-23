@@ -27,6 +27,8 @@ export default function CardPanel({ title, item, onSave, onRemove, onClose }) {
   const [startMin, setStartMin] = useState(item.start_time ? toMinutes(item.start_time) : DEFAULT_START);
   const [length, setLength] = useState(Number(item.planned_minutes));
   const isShift = item.job_id !== undefined;
+  // Tips only for a job that has them (or a shift that already holds some)
+  const hasTips = item.tips_paid !== "none" || Number(item.tips) > 0;
   const [made, setMade] = useState(moneyText(item.pay_amount));
   const [tips, setTips] = useState(moneyText(item.tips));
   const [busy, setBusy] = useState(false);
@@ -113,23 +115,25 @@ export default function CardPanel({ title, item, onSave, onRemove, onClose }) {
                 disabled={busy}
               />
             </div>
-            <div className="card-money-field">
-              <label htmlFor="card-tips" className="shift-label">
-                Tips
-              </label>
-              <input
-                id="card-tips"
-                className="shift-input"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="0.01"
-                placeholder="$"
-                value={tips}
-                onChange={(e) => setTips(e.target.value)}
-                disabled={busy}
-              />
-            </div>
+            {hasTips && (
+              <div className="card-money-field">
+                <label htmlFor="card-tips" className="shift-label">
+                  Tips
+                </label>
+                <input
+                  id="card-tips"
+                  className="shift-input"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  placeholder="$"
+                  value={tips}
+                  onChange={(e) => setTips(e.target.value)}
+                  disabled={busy}
+                />
+              </div>
+            )}
           </div>
         )}
         {error && (

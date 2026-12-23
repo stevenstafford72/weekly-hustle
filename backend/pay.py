@@ -69,6 +69,9 @@ def week_summary(start: date, end: date, jobs: list[dict], shifts: list[dict], t
             continue
         bucket = salary if job["pay_type"] == "salary" else hustle
         cents = shift_pay_cents(job, shift)
+        if job.get("tips_paid") == "cash":
+            # cash tips are paid out on the day; tips on the paycheck go to the payday instead
+            cents += to_cents(Decimal(shift.get("tips") or 0))
         bucket["planned_cents"] += cents
         bucket["shifts"] += 1
         if is_made(shift, today):

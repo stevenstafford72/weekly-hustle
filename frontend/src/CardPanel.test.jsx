@@ -48,4 +48,12 @@ describe("CardPanel", () => {
   it("an event (no job) has no money fields", () => {
     expect(render()).not.toContain("What I made");
   });
+
+  it("hides tips for a job without them, unless the shift already has some", () => {
+    const base = { id: 5, job_id: 9, start_time: "08:00:00", planned_minutes: 480, pay_amount: null, status: "planned" };
+
+    expect(render({ ...base, tips_paid: "none", tips: 0 })).not.toContain("card-tips");
+    expect(render({ ...base, tips_paid: "none", tips: 5 })).toContain("card-tips");
+    expect(render({ ...base, tips_paid: "cash", tips: 0 })).toContain("card-tips");
+  });
 });

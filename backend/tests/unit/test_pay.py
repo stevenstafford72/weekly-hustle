@@ -186,3 +186,25 @@ def test_a_job_paid_out_each_shift_has_no_paydays():
 
 def test_jobs_without_a_pay_schedule_have_no_paydays():
     assert week_summary(date(2026, 12, 21), date(2026, 12, 27), [job()], [], TODAY)["paydays"] == []
+
+
+def test_cash_tips_count_on_the_shifts_day_and_check_tips_do_not():
+    shifts = [shift(shift_date=date(2026, 12, 21), tips=Decimal("30"))]  # a past shift: made
+    week = (date(2026, 12, 21), date(2026, 12, 27))
+
+    cash = week_summary(*week, [job(tips_paid="cash")], shifts, TODAY)["hustle"]
+    on_check = week_summary(*week, [job(tips_paid="check")], shifts, TODAY)["hustle"]
+    none = week_summary(*week, [job()], shifts, TODAY)["hustle"]
+
+    assert (cash["planned_cents"], cash["made_cents"]) == (11000, 11000)
+    assert (on_check["planned_cents"], none["planned_cents"]) == (8000, 8000)
+
+
+def test_a_per_shift_job_counts_what_was_made_plus_cash_tips():
+    valet = job(pay_type="per_gig", hourly_rate=None, pay_frequency="per_shift", tips_paid="cash")
+    shifts = [shift(shift_date=date(2026, 12, 22), pay_amount=Decimal("60"), tips=Decimal("45.50"), status="completed")]
+
+    result = week_summary(date(2026, 12, 21), date(2026, 12, 27), [valet], shifts, TODAY)
+
+    assert result["hustle"]["made_cents"] == 10550
+    assert result["paydays"] == []

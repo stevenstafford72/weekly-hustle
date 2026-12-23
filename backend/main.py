@@ -545,6 +545,7 @@ def list_weekly_shifts(start: date, end: date, conn: DbConn, user: CurrentUser):
                j.name AS job_name,
                j.color AS job_color,
                j.pay_type,
+               j.tips_paid,
                s.shift_date,
                s.start_time,
                s.end_time,
