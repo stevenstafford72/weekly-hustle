@@ -152,6 +152,79 @@
   position: relative; /* the card's pop-up floats over it */
 }
 
+/* A payday: a slim green chip at the top of its day. Tap it for the check's
+   breakdown and to enter what you took home (PaydayPanel.jsx). */
+.payday-chip {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 12px;
+  background: var(--payday-fill);
+  color: var(--payday-ink);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-family: var(--card-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.payday-chip-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.payday-chip-text {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.payday-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.payday-split {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.payday-split > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.payday-split dt {
+  color: var(--text-muted);
+}
+
+.payday-split dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.payday-split-total dt,
+.payday-split-total dd {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.payday-note {
+  margin: 4px 0 8px;
+}
+
 .card-time {
   white-space: nowrap;
   font-size: 13px;
@@ -283,6 +356,10 @@
 
   .strip-dot--event {
     background: var(--event-fill);
+  }
+
+  .strip-dot--payday {
+    background: var(--payday-fill);
   }
 
   /* the shown day: filled, with a white ring on its dots so they stay visible */

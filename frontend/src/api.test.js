@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createEvent, createJob, createShift, deleteEvent, fillSchedule, getEvents, getLastShift, getWeeklySummary, updateEvent, updateShift } from "./api";
+import { createEvent, createJob, createShift, deleteEvent, clearPayday, fillSchedule, getEvents, getLastShift, getWeeklySummary, savePayday, updateEvent, updateShift } from "./api";
 
 // The real client needs project keys; tests control the session instead.
 const auth = vi.hoisted(() => ({ getSession: vi.fn(), signOut: vi.fn() }));
@@ -225,5 +225,20 @@ describe("getWeeklySummary today", () => {
     await getWeeklySummary("2026-12-14", "2026-12-20", "2026-12-18");
 
     expect(fetchMock.mock.calls[0][0]).toMatch(/end=2026-12-20&today=2026-12-18$/);
+  });
+});
+
+describe("payday entries", () => {
+  it("saves what you took home with PUT and clears it with DELETE", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await savePayday(2, "2026-12-31", { take_home: 1740 });
+    await clearPayday(2, "2026-12-31");
+
+    expect(fetchMock.mock.calls[0][0]).toContain("/paydays/2/2026-12-31");
+    expect(fetchMock.mock.calls[0][1].method).toBe("PUT");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ take_home: 1740 });
+    expect(fetchMock.mock.calls[1][1].method).toBe("DELETE");
   });
 });

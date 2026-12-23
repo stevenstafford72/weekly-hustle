@@ -1,6 +1,6 @@
 import WeekBoard from "./WeekBoard";
 import { useState, useEffect, useMemo } from "react";
-import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, deleteShift, updateShift, updateEvent, createJob, deleteJob, updateJob, fillSchedule, getWeeklySummary } from "./api";
+import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, deleteShift, updateShift, updateEvent, createJob, deleteJob, updateJob, fillSchedule, getWeeklySummary, savePayday, clearPayday } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Logo from "./Logo";
 import SettingsMenu from "./SettingsMenu";
@@ -90,6 +90,16 @@ function App({ email }) {
       current = false;
     };
   }, [start, end, shifts, summaryTry, sampleMode]);
+
+  // What you took home on a payday: save it, then the summary is asked again
+  async function handleSavePayday(payday, body) {
+    await savePayday(payday.job_id, payday.date, body);
+    setSummaryTry((n) => n + 1);
+  }
+  async function handleClearPayday(payday) {
+    await clearPayday(payday.job_id, payday.date);
+    setSummaryTry((n) => n + 1);
+  }
 
   function retrySummary() {
     setSummaryStatus("loading");
@@ -207,6 +217,9 @@ function App({ email }) {
         onDeleteEvent={handleDeleteEvent}
         onCreateJob={handleCreateJobs}
         onEditItem={handleEditItem}
+        paydays={summary?.paydays ?? []}
+        onSavePayday={handleSavePayday}
+        onClearPayday={handleClearPayday}
       />
       {showManageHustles && (
         <ManageHustlesPortal

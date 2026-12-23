@@ -125,7 +125,8 @@ export default function EarningsReport({ summary, status = "ready", onRetry, isS
                 <div className="er-eyebrow">{paydays.length === 1 ? "Payday this week" : "Paydays this week"}</div>
                 {paydays.map((p) => (
                   <div className="er-line" key={`${p.job_id}-${p.date}`}>
-                    <b>{formatPayday(p.date)}</b> · {p.job_name} · about {formatMoney(p.estimate_cents)}
+                    <b>{formatPayday(p.date)}</b> · {p.job_name} ·{" "}
+                    {p.received ? `${formatMoney(p.take_home_cents)} ✓` : `about ${formatMoney(p.estimate_cents)}`}
                   </div>
                 ))}
               </div>

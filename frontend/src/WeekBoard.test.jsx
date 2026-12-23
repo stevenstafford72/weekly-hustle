@@ -128,3 +128,46 @@ describe("WeekBoard phone week strip", () => {
     expect(html).toContain("Nothing planned");
   });
 });
+
+describe("WeekBoard paydays", () => {
+  // Dec 14 2026 is a Monday, so Thursday is the 17th
+  const payday = {
+    job_id: 2, job_name: "Sams Club", date: "2026-12-17", pay_type: "hourly",
+    gross_cents: 100000, estimate_cents: 84000, take_home_cents: 84000, taken_out_cents: 16000,
+    basis: "take_home_share", received: false,
+  };
+  const lanes = (html) => html.split('class="column').slice(1);
+
+  it("puts a payday chip in the lane of its day only", () => {
+    const withChip = lanes(render({ paydays: [payday] })).filter((lane) => lane.includes("payday-chip"));
+
+    expect(withChip).toHaveLength(1);
+    expect(withChip[0]).toContain("Sams Club · ~$840");
+    expect(withChip[0]).toContain("Thursday");
+  });
+
+  it("has no chip when there are no paydays", () => {
+    expect(render()).not.toContain("payday-chip");
+  });
+
+  it("shows what was entered with a check mark once received", () => {
+    const html = render({ paydays: [{ ...payday, received: true, take_home_cents: 85000 }] });
+
+    expect(html).toContain("Sams Club · $850 ✓");
+    expect(html).toContain("is-received");
+  });
+
+  it("gives the strip day a payday dot and still shows at most three dots", () => {
+    const busy = [
+      ...shifts,
+      { id: 90, job_id: 1, job_name: "A", shift_date: "2026-12-17", start_time: "08:00:00", planned_minutes: 60 },
+      { id: 91, job_id: 1, job_name: "B", shift_date: "2026-12-17", start_time: "09:00:00", planned_minutes: 60 },
+      { id: 92, job_id: 1, job_name: "C", shift_date: "2026-12-17", start_time: "10:00:00", planned_minutes: 60 },
+    ];
+    const html = render({ paydays: [payday], shifts: busy, today: new Date("2026-12-17T12:00:00") });
+    const thursday = html.split("<button").find((b) => b.includes("strip-day") && b.includes("Thursday 17"));
+
+    expect(thursday).toContain("strip-dot--payday");
+    expect((thursday.match(/<i /g) || []).length).toBe(3);
+  });
+});

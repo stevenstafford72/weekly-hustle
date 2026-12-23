@@ -52,6 +52,16 @@ export function fillSchedule(today) {
     return request(`/schedule/fill?${params.toString()}`, { method: "POST" });
 }
 
+// What the user took home on one payday: { take_home, gross? } (dollars).
+// 422 if the date is not one of the job's paydays.
+export function savePayday(jobId, payDate, body) {
+    return request(`/paydays/${jobId}/${payDate}`, { method: "PUT", body });
+}
+
+export function clearPayday(jobId, payDate) {
+    return request(`/paydays/${jobId}/${payDate}`, { method: "DELETE" });
+}
+
 export function createShift(shift) {
     return request("/shifts", { method: "POST", body: shift });
 }

@@ -124,4 +124,15 @@ describe("EarningsReport paydays", () => {
 
     expect(html).not.toContain("Payday");
   });
+
+  it("shows what was entered, with a check mark, once a payday is received", () => {
+    const summary = withPaydays([
+      { job_id: 1, job_name: "Momentum", color: null, date: "2026-12-31", estimate_cents: 174000, take_home_cents: 180000, received: true },
+    ]);
+
+    const html = renderToStaticMarkup(<EarningsReport summary={summary} />);
+
+    expect(html).toContain("$1,800 ✓");
+    expect(html).not.toContain("about");
+  });
 });

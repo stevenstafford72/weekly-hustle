@@ -527,12 +527,13 @@ def save_payday(job_id: int, pay_date: date, entry: PaydayEntry, conn: DbConn, u
     ).fetchone()
 
 
-@app.delete("/paydays/{job_id}/{pay_date}", status_code=204)
+@app.delete("/paydays/{job_id}/{pay_date}")
 def clear_payday(job_id: int, pay_date: date, conn: DbConn, user: CurrentUser):
     """Forget what was entered for a payday; it goes back to the estimate."""
     if conn.execute("SELECT 1 FROM jobs WHERE id = %s AND user_id = %s", (job_id, user)).fetchone() is None:
         raise HTTPException(status_code=404, detail="Job not found")
     conn.execute("DELETE FROM paydays WHERE job_id = %s AND pay_date = %s", (job_id, pay_date))
+    return {"deleted": pay_date}
 
 
 @app.get("/weekly-shifts")

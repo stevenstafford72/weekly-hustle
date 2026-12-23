@@ -3,6 +3,8 @@ import { useState } from "react";
 import "./WeekBoard.css";
 import CardPanel from "./CardPanel";
 import DayAdd from "./DayAdd";
+import PaydayPanel from "./PaydayPanel";
+import { chipText, paydayKey } from "./paydayView";
 import UndoToast from "./UndoToast";
 import { cardKind, hustleCardVars } from "./hustleColor";
 import { DAY_NAMES, getWeekStart, toDateString } from "./week";
@@ -33,6 +35,7 @@ export default function WeekBoard({
   shifts = [],
   events = [],
   jobs = [],
+  paydays = [], // from GET /weekly-summary: this week's paydays, with the check worked out
   weekOf = new Date(),
   today = new Date(), // a prop so tests can pick the day
   onCreateShift,
@@ -41,6 +44,8 @@ export default function WeekBoard({
   onDeleteEvent,
   onCreateJob,
   onEditItem, // (kind, item, startMin, length, money) => promise
+  onSavePayday, // (payday, { take_home, gross? }) => promise
+  onClearPayday, // (payday) => promise
 }) {
   // One pop-up open at a time: the date of the lane it is open in
   const [openDay, setOpenDay] = useState(null);
@@ -84,6 +89,7 @@ export default function WeekBoard({
     );
 
     return {
+      paydays: paydays.filter((p) => p.date === dateStr),
       name,
       date: d,
       dateStr,
@@ -122,7 +128,8 @@ export default function WeekBoard({
             <span className="strip-name">{day.name}</span>
             <span className="strip-date">{day.date.getDate()}</span>
             <span className="strip-dots">
-              {day.items.slice(0, 3).map(({ kind, item }) => {
+              {day.paydays.length > 0 && <i className="strip-dot strip-dot--payday" />}
+              {day.items.slice(0, day.paydays.length > 0 ? 2 : 3).map(({ kind, item }) => {
                 const look = kind === "event" ? "event" : cardKind(item);
                 return (
                   <i
@@ -148,7 +155,9 @@ export default function WeekBoard({
               weekOf.dateStr === todayStr && "today",
               weekOf.dateStr === shownDay && "is-shown", // phone: the only lane visible
               // an open pop-up rises above the lanes next to it
-              (openDay === weekOf.dateStr || weekOf.items.some(({ kind, item }) => openCard === `${kind}-${item.id}`)) && "is-open",
+              (openDay === weekOf.dateStr ||
+                weekOf.items.some(({ kind, item }) => openCard === `${kind}-${item.id}`) ||
+                weekOf.paydays.some((p) => openCard === paydayKey(p))) && "is-open",
               // Fri-Sun pop-ups open to the left, so they never run off the screen
               index > 3 && "opens-left",
             ]
@@ -167,6 +176,37 @@ export default function WeekBoard({
             </div>
 
             <div className="cards">
+              {weekOf.paydays.map((p) => (
+                <div className="card-wrap" key={paydayKey(p)}>
+                  <button
+                    type="button"
+                    className={`payday-chip${p.received ? " is-received" : ""}`}
+                    aria-label={`Payday, ${chipText(p)}. Change`}
+                    aria-expanded={openCard === paydayKey(p)}
+                    onClick={() => {
+                      setOpenDay(null);
+                      setOpenCard((current) => (current === paydayKey(p) ? null : paydayKey(p)));
+                    }}
+                  >
+                    <span className="payday-chip-label">Payday</span>
+                    <span className="payday-chip-text">{chipText(p)}</span>
+                  </button>
+                  {openCard === paydayKey(p) && (
+                    <PaydayPanel
+                      payday={p}
+                      onClose={() => setOpenCard(null)}
+                      onSave={async (body) => {
+                        await onSavePayday(p, body);
+                        setOpenCard(null);
+                      }}
+                      onClear={async () => {
+                        await onClearPayday(p);
+                        setOpenCard(null);
+                      }}
+                    />
+                  )}
+                </div>
+              ))}
               {weekOf.items.map(({ kind, item }) => {
                 const key = `${kind}-${item.id}`;
                 const isEvent = kind === "event";

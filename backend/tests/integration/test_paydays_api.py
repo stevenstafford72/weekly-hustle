@@ -54,9 +54,10 @@ def test_a_negative_amount_is_422(client, job):
 def test_clear_a_payday(client, db, job):
     client.put(f"/paydays/{job['id']}/2026-12-31", json={"take_home": "1740"})
 
-    assert client.delete(f"/paydays/{job['id']}/2026-12-31").status_code == 204
+    response = client.delete(f"/paydays/{job['id']}/2026-12-31")
+    assert (response.status_code, response.json()) == (200, {"deleted": "2026-12-31"})
     assert stored(db, job["id"]) == []
-    assert client.delete(f"/paydays/{job['id']}/2026-12-31").status_code == 204  # nothing left: still fine
+    assert client.delete(f"/paydays/{job['id']}/2026-12-31").status_code == 200  # nothing left: still fine
 
 
 def test_someone_elses_job_is_404(client, db, signed_in, job):
