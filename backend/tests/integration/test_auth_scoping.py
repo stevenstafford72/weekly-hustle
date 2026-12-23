@@ -19,6 +19,7 @@ ALL_ENDPOINTS = [
     ("patch", "/shifts/1", {"planned_minutes": 60}),
     ("delete", "/shifts/1", None),
     ("post", "/schedule/fill", None),
+    ("get", "/weekly-summary?start=2026-12-14&end=2026-12-20", None),
     ("get", "/weekly-shifts?start=2026-12-14&end=2026-12-20", None),
     ("get", "/events?start=2026-12-14&end=2026-12-20", None),
     ("post", "/events", {"title": "X", "event_date": "2026-12-15", "start_time": "18:00", "planned_minutes": 60}),

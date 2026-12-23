@@ -216,3 +216,14 @@ describe("fillSchedule", () => {
     expect(fetchMock.mock.calls[0][1].method).toBe("POST");
   });
 });
+
+describe("getWeeklySummary today", () => {
+  it("passes the user's date along when given", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await getWeeklySummary("2026-12-14", "2026-12-20", "2026-12-18");
+
+    expect(fetchMock.mock.calls[0][0]).toMatch(/end=2026-12-20&today=2026-12-18$/);
+  });
+});

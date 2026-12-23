@@ -14,6 +14,7 @@ from psycopg import sql
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from pay import week_summary
 from schedule import SCHEDULE_WEEKS, schedule_dates, shift_minutes
 
 load_dotenv()
@@ -429,6 +430,25 @@ def fill_schedule(conn: DbConn, user: CurrentUser, today: date | None = None):
             ).rowcount
         conn.execute("UPDATE jobs SET schedule_filled_until = %s WHERE id = %s", (target, job["id"]))
     return {"created": created}
+
+
+@app.get("/weekly-summary")
+def weekly_summary(start: date, end: date, conn: DbConn, user: CurrentUser, today: date | None = None):
+    """The week's planned and made money for the earnings report.
+
+    `today` is the user's own date (what counts as already worked); it defaults
+    to the server's.
+    """
+    jobs = conn.execute(f"SELECT {JOB_COLUMNS} FROM jobs WHERE user_id = %s ORDER BY id", (user,)).fetchall()
+    shifts = conn.execute(
+        """
+        SELECT s.job_id, s.shift_date, s.planned_minutes, s.actual_minutes, s.pay_amount, s.status
+        FROM shifts s JOIN jobs j ON j.id = s.job_id
+        WHERE j.user_id = %s AND s.shift_date BETWEEN %s AND %s
+        """,
+        (user, start, end),
+    ).fetchall()
+    return week_summary(start, end, jobs, shifts, today or date.today())
 
 
 @app.get("/weekly-shifts")

@@ -1,6 +1,6 @@
 import WeekBoard from "./WeekBoard";
 import { useState, useEffect, useMemo } from "react";
-import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, deleteShift, updateShift, updateEvent, createJob, deleteJob, updateJob, fillSchedule } from "./api";
+import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, deleteShift, updateShift, updateEvent, createJob, deleteJob, updateJob, fillSchedule, getWeeklySummary } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Logo from "./Logo";
 import SettingsMenu from "./SettingsMenu";
@@ -30,11 +30,18 @@ function App({ email }) {
 
   const { start, end } = weekRange;
   const hours = useMemo(() => weekHours(shifts), [shifts]);
-  // Sample numbers until GET /weekly-summary exists (see #63, #64)
-  const summary = useMemo(
+  // Real money from GET /weekly-summary. "?sample=..." in the URL still previews
+  // the sample scenarios for design work.
+  const sampleMode = /[?&]sample=/.test(window.location.search);
+  const [realSummary, setRealSummary] = useState(null);
+  const [summaryStatus, setSummaryStatus] = useState("loading");
+  const [summaryTry, setSummaryTry] = useState(0);
+  const sample = useMemo(
     () => sampleSummary(start, { scenario: sampleScenario(window.location.search) }),
     [start]
   );
+  const summary = sampleMode ? sample : realSummary;
+  const reportStatus = sampleMode ? sampleStatus(window.location.search) : summaryStatus;
   function weekStart() {
     const newStart = new Date(start + "T00:00:00");
     newStart.setDate(newStart.getDate() - 7);
@@ -64,6 +71,30 @@ function App({ email }) {
         .then(setEvents)
         .catch(() => setEvents([]));
     }, [start, end]);
+
+  // The money follows the shifts: every time they change (load, add, edit, delete)
+  // or the week changes, ask the backend again.
+  useEffect(() => {
+    if (sampleMode) return undefined;
+    let current = true;
+    getWeeklySummary(start, end, toDateString(new Date()))
+      .then((result) => {
+        if (!current) return;
+        setRealSummary(result);
+        setSummaryStatus("ready");
+      })
+      .catch(() => {
+        if (current) setSummaryStatus("error");
+      });
+    return () => {
+      current = false;
+    };
+  }, [start, end, shifts, summaryTry, sampleMode]);
+
+  function retrySummary() {
+    setSummaryStatus("loading");
+    setSummaryTry((n) => n + 1);
+  }
 
   async function handleCreateShift(shift) {
     const saved = await createShift(shift);
@@ -188,9 +219,9 @@ function App({ email }) {
       <div className="reports">
         <EarningsReport
           summary={summary}
-          status={sampleStatus(window.location.search)}
-          onRetry={() => window.location.assign(window.location.pathname)}
-          isSample
+          status={reportStatus}
+          onRetry={() => (sampleMode ? window.location.assign(window.location.pathname) : retrySummary())}
+          isSample={sampleMode}
         />
         <div className="reports-divider" />
         <TimeReport hours={hours} loading={loadedStart !== start} />

@@ -76,11 +76,13 @@ export function deleteShift(id) {
 
 // Planned and made earnings for a week (shape: see earnings.js). The backend
 // endpoint does not exist yet (#64), so nothing calls this until it does.
-export async function getWeeklySummary(start, end) {
+// `today` ("YYYY-MM-DD", the user's own date) decides which shifts count as already made.
+export async function getWeeklySummary(start, end, today) {
     if (!start || !end) {
         throw new Error("Start and end dates are required");
     }
     const params = new URLSearchParams({ start, end });
+    if (today) params.set("today", today);
     return request(`/weekly-summary?${params.toString()}`);
 }
 
