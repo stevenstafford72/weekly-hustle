@@ -50,12 +50,22 @@ def test_summary_ignores_other_users_shifts(client, db, insert_job):
 
 def test_summary_lists_the_weeks_paydays_with_an_estimate(client, db, insert_job):
     sams = insert_job(name="Sams Club", hourly_rate=Decimal("20.00"), pay_frequency="biweekly",
-                      last_payday=date(2026, 12, 31))
+                      last_payday=date(2026, 12, 17))
     add_shift(db, sams["id"], "2026-12-20")  # after the previous payday (Dec 17): counts
     add_shift(db, sams["id"], "2026-12-28")
 
     body = client.get("/weekly-summary?start=2026-12-28&end=2027-01-03&today=2026-12-30").json()
 
-    assert body["paydays"] == [
-        {"job_id": sams["id"], "job_name": "Sams Club", "color": None, "date": "2026-12-31", "estimate_cents": 16000}
-    ]
+    (payday,) = body["paydays"]
+    assert (payday["job_id"], payday["date"], payday["gross_cents"], payday["received"]) == (
+        sams["id"], "2026-12-31", 16000, False)
+
+
+def test_an_entered_payday_shows_up_received_in_the_summary(client, db, insert_job):
+    momentum = insert_job(name="Momentum", pay_type="salary", hourly_rate=None, salary_amount=Decimal("60000"),
+                          pay_frequency="biweekly", last_payday=date(2026, 12, 17), check_take_home=Decimal("1740"))
+    assert client.put(f"/paydays/{momentum['id']}/2026-12-31", json={"take_home": "1800"}).status_code == 200
+
+    (payday,) = client.get("/weekly-summary?start=2026-12-28&end=2027-01-03&today=2026-12-30").json()["paydays"]
+
+    assert (payday["received"], payday["take_home_cents"], payday["estimate_cents"]) == (True, 180000, 174000)

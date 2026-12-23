@@ -20,6 +20,8 @@ ALL_ENDPOINTS = [
     ("delete", "/shifts/1", None),
     ("post", "/schedule/fill", None),
     ("get", "/weekly-summary?start=2026-12-14&end=2026-12-20", None),
+    ("put", "/paydays/1/2026-12-31", {"take_home": 100}),
+    ("delete", "/paydays/1/2026-12-31", None),
     ("get", "/weekly-shifts?start=2026-12-14&end=2026-12-20", None),
     ("get", "/events?start=2026-12-14&end=2026-12-20", None),
     ("post", "/events", {"title": "X", "event_date": "2026-12-15", "start_time": "18:00", "planned_minutes": 60}),

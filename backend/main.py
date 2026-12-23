@@ -15,6 +15,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from pay import LOOKBACK_DAYS, week_summary
+from paydays import paydays_between
 from schedule import SCHEDULE_WEEKS, schedule_dates, shift_minutes
 
 load_dotenv()
@@ -478,13 +479,60 @@ def weekly_summary(start: date, end: date, conn: DbConn, user: CurrentUser, toda
     jobs = conn.execute(f"SELECT {JOB_COLUMNS} FROM jobs WHERE user_id = %s ORDER BY id", (user,)).fetchall()
     shifts = conn.execute(
         """
-        SELECT s.job_id, s.shift_date, s.planned_minutes, s.actual_minutes, s.pay_amount, s.status
+        SELECT s.job_id, s.shift_date, s.planned_minutes, s.actual_minutes, s.pay_amount, s.tips, s.status
         FROM shifts s JOIN jobs j ON j.id = s.job_id
         WHERE j.user_id = %s AND s.shift_date BETWEEN %s AND %s
         """,
         (user, start - timedelta(days=LOOKBACK_DAYS), end),
     ).fetchall()
-    return week_summary(start, end, jobs, shifts, today or date.today())
+    entries = conn.execute(
+        """
+        SELECT p.job_id, p.pay_date, p.take_home, p.gross
+        FROM paydays p JOIN jobs j ON j.id = p.job_id
+        WHERE j.user_id = %s
+        """,
+        (user,),
+    ).fetchall()
+    return week_summary(start, end, jobs, shifts, today or date.today(), entries)
+
+
+class PaydayEntry(BaseModel):
+    take_home: Decimal = Field(ge=0)
+    gross: Decimal | None = Field(default=None, ge=0)
+
+
+def _owned_scheduled_job(conn, job_id: int, pay_date: date, user):
+    """The user's job, 404 if it isn't theirs; 422 if pay_date is not one of its paydays."""
+    job = conn.execute(
+        "SELECT id, pay_frequency, last_payday FROM jobs WHERE id = %s AND user_id = %s", (job_id, user)
+    ).fetchone()
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if job["last_payday"] is None or not paydays_between(job["pay_frequency"], job["last_payday"], pay_date, pay_date):
+        raise HTTPException(status_code=422, detail="That date is not a payday of this job")
+    return job
+
+
+@app.put("/paydays/{job_id}/{pay_date}")
+def save_payday(job_id: int, pay_date: date, entry: PaydayEntry, conn: DbConn, user: CurrentUser):
+    """What the user took home on one payday (and the check before deductions, if known)."""
+    _owned_scheduled_job(conn, job_id, pay_date, user)
+    return conn.execute(
+        """
+        INSERT INTO paydays (job_id, pay_date, take_home, gross) VALUES (%s, %s, %s, %s)
+        ON CONFLICT (job_id, pay_date) DO UPDATE SET take_home = EXCLUDED.take_home, gross = EXCLUDED.gross
+        RETURNING job_id, pay_date, take_home, gross
+        """,
+        (job_id, pay_date, entry.take_home, entry.gross),
+    ).fetchone()
+
+
+@app.delete("/paydays/{job_id}/{pay_date}", status_code=204)
+def clear_payday(job_id: int, pay_date: date, conn: DbConn, user: CurrentUser):
+    """Forget what was entered for a payday; it goes back to the estimate."""
+    if conn.execute("SELECT 1 FROM jobs WHERE id = %s AND user_id = %s", (job_id, user)).fetchone() is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    conn.execute("DELETE FROM paydays WHERE job_id = %s AND pay_date = %s", (job_id, pay_date))
 
 
 @app.get("/weekly-shifts")

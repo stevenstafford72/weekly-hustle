@@ -84,8 +84,17 @@ def test_week_summary_without_a_salary_job_has_no_salary_section():
     assert result["total"] == {"planned_cents": 0, "made_cents": 0}
 
 
-def test_payday_estimate_adds_the_shifts_since_the_previous_payday():
-    sams = job(name="Sams Club", color=None, pay_frequency="biweekly", last_payday=date(2026, 12, 31))
+def entry(day, take_home, gross=None, job_id=1):
+    return {"job_id": job_id, "pay_date": day, "take_home": Decimal(take_home),
+            "gross": None if gross is None else Decimal(gross)}
+
+
+def paydays_of(jobs, shifts, entries=(), start=date(2026, 12, 28), end=date(2027, 1, 3)):
+    return week_summary(start, end, jobs, shifts, TODAY, list(entries))["paydays"]
+
+
+def test_hourly_payday_gross_is_the_shifts_since_the_previous_payday():
+    sams = job(name="Sams Club", pay_frequency="biweekly", last_payday=date(2026, 12, 17))
     shifts = [
         shift(shift_date=date(2026, 12, 17)),  # on the previous payday: counts for the next check
         shift(shift_date=date(2026, 12, 30)),  # day before payday: counts
@@ -94,11 +103,85 @@ def test_payday_estimate_adds_the_shifts_since_the_previous_payday():
         shift(shift_date=date(2026, 12, 20), status="cancelled"),
     ]
 
-    result = week_summary(date(2026, 12, 28), date(2027, 1, 3), [sams], shifts, TODAY)
+    (payday,) = paydays_of([sams], shifts)
 
-    assert result["paydays"] == [
-        {"job_id": 1, "job_name": "Sams Club", "color": None, "date": "2026-12-31", "estimate_cents": 16000}
-    ]
+    assert (payday["date"], payday["job_name"], payday["gross_cents"]) == ("2026-12-31", "Sams Club", 16000)
+    assert (payday["estimate_cents"], payday["basis"], payday["received"]) == (16000, "before_taxes", False)
+
+
+def test_hourly_estimate_applies_the_take_home_share_of_the_last_check():
+    sams = job(pay_frequency="biweekly", last_payday=date(2026, 12, 17),
+               check_take_home=Decimal("840"), check_gross=Decimal("1000"))
+
+    (payday,) = paydays_of([sams], [shift(shift_date=date(2026, 12, 20))])
+
+    assert (payday["gross_cents"], payday["estimate_cents"], payday["basis"]) == (8000, 6720, "take_home_share")
+    assert payday["taken_out_cents"] == 1280
+
+
+def test_a_newer_entry_with_a_gross_changes_the_share():
+    sams = job(pay_frequency="biweekly", last_payday=date(2026, 12, 17),
+               check_take_home=Decimal("840"), check_gross=Decimal("1000"))
+    entries = [entry(date(2026, 12, 17), "700", "1000")]  # took home 70% this time
+
+    (payday,) = paydays_of([sams], [shift(shift_date=date(2026, 12, 20))], entries)
+
+    assert payday["estimate_cents"] == 5600
+
+
+def test_salary_gross_is_the_year_over_the_checks_and_the_estimate_is_the_last_check():
+    momentum = job(pay_type="salary", hourly_rate=None, salary_amount=Decimal("60000"),
+                   pay_frequency="biweekly", last_payday=date(2026, 12, 17), check_take_home=Decimal("1740"))
+
+    (payday,) = paydays_of([momentum], [])
+
+    assert (payday["gross_cents"], payday["estimate_cents"], payday["basis"]) == (230769, 174000, "last_check")
+    assert payday["taken_out_cents"] == 56769
+
+
+def test_a_raise_entered_on_a_payday_carries_to_the_later_checks():
+    momentum = job(pay_type="salary", hourly_rate=None, salary_amount=Decimal("60000"),
+                   pay_frequency="biweekly", last_payday=date(2026, 12, 17), check_take_home=Decimal("1740"))
+    entries = [entry(date(2026, 12, 17), "1800")]
+
+    (payday,) = paydays_of([momentum], [], entries)
+
+    assert payday["estimate_cents"] == 180000
+
+
+def test_a_salary_with_nothing_entered_estimates_the_gross():
+    momentum = job(pay_type="salary", hourly_rate=None, salary_amount=Decimal("52000"),
+                   pay_frequency="weekly", last_payday=date(2026, 12, 24))
+
+    (payday,) = paydays_of([momentum], [])
+
+    assert (payday["estimate_cents"], payday["basis"]) == (100000, "before_taxes")
+
+
+def test_an_entered_payday_is_received_and_shows_what_was_entered():
+    momentum = job(pay_type="salary", hourly_rate=None, salary_amount=Decimal("60000"),
+                   pay_frequency="biweekly", last_payday=date(2026, 12, 17), check_take_home=Decimal("1740"))
+    entries = [entry(date(2026, 12, 31), "2500")]  # a bonus
+
+    (payday,) = paydays_of([momentum], [], entries)
+
+    assert payday["received"] is True
+    assert (payday["take_home_cents"], payday["estimate_cents"], payday["taken_out_cents"]) == (250000, 174000, 0)
+
+
+def test_tips_on_the_paycheck_are_part_of_the_gross_and_cash_tips_are_not():
+    on_check = job(pay_frequency="biweekly", last_payday=date(2026, 12, 17), tips_paid="check")
+    cash = job(pay_frequency="biweekly", last_payday=date(2026, 12, 17), tips_paid="cash")
+    shifts = [shift(shift_date=date(2026, 12, 20), tips=Decimal("30"))]
+
+    assert paydays_of([on_check], shifts)[0]["gross_cents"] == 8000 + 3000
+    assert paydays_of([cash], shifts)[0]["gross_cents"] == 8000
+
+
+def test_a_job_paid_out_each_shift_has_no_paydays():
+    valet = job(pay_frequency="per_shift")
+
+    assert paydays_of([valet], [shift()]) == []
 
 
 def test_jobs_without_a_pay_schedule_have_no_paydays():
