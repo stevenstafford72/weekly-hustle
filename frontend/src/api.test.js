@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createEvent, createJob, createShift, deleteEvent, getEvents, getLastShift, getWeeklySummary, updateEvent, updateShift } from "./api";
+import { createEvent, createJob, createShift, deleteEvent, fillSchedule, getEvents, getLastShift, getWeeklySummary, updateEvent, updateShift } from "./api";
 
 // The real client needs project keys; tests control the session instead.
 const auth = vi.hoisted(() => ({ getSession: vi.fn(), signOut: vi.fn() }));
@@ -201,5 +201,18 @@ describe("getLastShift", () => {
   it("throws when the request fails", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500 }));
     await expect(getLastShift(4, "2026-12-18")).rejects.toThrow("500");
+  });
+});
+
+describe("fillSchedule", () => {
+  it("POSTs to /schedule/fill with the user's date", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ created: 3 }) });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await fillSchedule("2026-12-23");
+
+    expect(result).toEqual({ created: 3 });
+    expect(fetchMock.mock.calls[0][0]).toContain("/schedule/fill?today=2026-12-23");
+    expect(fetchMock.mock.calls[0][1].method).toBe("POST");
   });
 });

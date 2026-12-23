@@ -5,6 +5,7 @@ import { HUSTLE_COLORS, defaultColorFor, sortJobs } from "./hustleColor";
 import { START_OPTIONS, formatClock } from "./timePicker";
 import { PAY_TYPES, amountPayload, jobTypeDetailPayload, payTypeInfo, validateAmount } from "./payTypes";
 import { timeToMinutes, usualHoursPayload, validateUsualHours } from "./usualHours";
+import { WEEKDAYS, describeDays, toggleDay, validateSchedule } from "./workDays";
 
 export default function ManageHustlesPortal({
   jobs = [],
@@ -209,6 +210,7 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
     // minutes since midnight, or "" for Not set
     usual_start: timeToMinutes(initial.usual_start) ?? "",
     usual_end: timeToMinutes(initial.usual_end) ?? "",
+    work_days: initial.work_days ?? [],
   }));
   const [colorChosen, setColorChosen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -257,7 +259,14 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
       return;
     }
 
+    const scheduleProblem = validateSchedule(form.work_days, form.usual_start, form.usual_end);
+    if (scheduleProblem) {
+      setLocalError(scheduleProblem);
+      return;
+    }
+
     onSave({
+      work_days: form.work_days,
       ...usualHoursPayload(form.usual_start, form.usual_end), // PUT overwrites the whole job
       name,
       job_type: form.job_type,
@@ -377,26 +386,45 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
         </div>
         <p className="hm-hint">{pay.hint}</p>
 
-        {form.pay_type === "salary" && (
-          <div className="hm-usual">
-            <div className="hm-usual-field">
-              <label htmlFor="hm-usual-start" className="shift-label">
-                Usual start
-              </label>
-              <UsualSelect id="hm-usual-start" value={form.usual_start} onChange={(v) => set("usual_start", v)} />
-            </div>
-            <div className="hm-usual-field">
-              <label htmlFor="hm-usual-end" className="shift-label">
-                Usual end
-              </label>
-              <UsualSelect id="hm-usual-end" value={form.usual_end} onChange={(v) => set("usual_end", v)} />
-            </div>
-            <p className="hm-hint hm-usual-hint">
-              One tap on this job in a day's + adds a shift with these hours. Changing them only affects
-              shifts you add afterwards.
-            </p>
+        <div className="hm-usual">
+          <div className="shift-label" id="hm-days-label">
+            Days you work <span className="hm-optional">optional</span>
           </div>
-        )}
+          <div className="hm-days" role="group" aria-labelledby="hm-days-label">
+            {WEEKDAYS.map((d) => (
+              <button
+                key={d.value}
+                type="button"
+                className={"hm-day" + (form.work_days.includes(d.value) ? " is-on" : "")}
+                aria-pressed={form.work_days.includes(d.value)}
+                aria-label={d.full}
+                onClick={() => set("work_days", toggleDay(form.work_days, d.value))}
+              >
+                {d.short}
+              </button>
+            ))}
+          </div>
+          <div className="hm-usual-field">
+            <label htmlFor="hm-usual-start" className="shift-label">
+              Usual start
+            </label>
+            <UsualSelect id="hm-usual-start" value={form.usual_start} onChange={(v) => set("usual_start", v)} />
+          </div>
+          <div className="hm-usual-field">
+            <label htmlFor="hm-usual-end" className="shift-label">
+              Usual end
+            </label>
+            <UsualSelect id="hm-usual-end" value={form.usual_end} onChange={(v) => set("usual_end", v)} />
+          </div>
+          <p className="hm-hint hm-usual-hint">
+            {form.work_days.length > 0
+              ? `Shifts are added for you every ${describeDays(form.work_days)}, six weeks ahead. Delete or change any of them on the board.`
+              : "One tap on this hustle in a day's + adds a shift with these hours. Pick days to have them added for you."}
+            {form.work_days.length > 0 && form.pay_type === "salary"
+              ? ` Your salary is split over ${form.work_days.length} work ${form.work_days.length === 1 ? "day" : "days"} a week.`
+              : ""}
+          </p>
+        </div>
       </div>
 
       <div className="shift-field">
@@ -505,5 +533,6 @@ const EMPTY_JOB = {
   notes: "",
   usual_start: null,
   usual_end: null,
+  work_days: [],
 };
 

@@ -1,6 +1,6 @@
 import WeekBoard from "./WeekBoard";
 import { useState, useEffect, useMemo } from "react";
-import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, deleteShift, updateShift, updateEvent, createJob, deleteJob, updateJob } from "./api";
+import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, deleteShift, updateShift, updateEvent, createJob, deleteJob, updateJob, fillSchedule } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Logo from "./Logo";
 import SettingsMenu from "./SettingsMenu";
@@ -52,7 +52,11 @@ function App({ email }) {
 
     useEffect(() => {
       getJobs().then(setJobs);
-      getShifts(start, end)
+      // Weekly schedules make their shifts first, so this week already has them.
+      // A failed fill must never hide the board, so it is ignored.
+      fillSchedule(toDateString(new Date()))
+        .catch(() => {})
+        .then(() => getShifts(start, end))
         .then(setShifts)
         .finally(() => setLoadedStart(start));
       // Events load on their own, so a failure here can't hide the shifts
@@ -111,16 +115,23 @@ function App({ email }) {
       setShifts(await getShifts(start, end));
     }
   }
+  // A new or changed weekly schedule: create its shifts, then show them
+  async function refreshScheduledShifts() {
+    await fillSchedule(toDateString(new Date())).catch(() => {});
+    setShifts(await getShifts(start, end));
+  }
   async function handleCreateJobs(job) {
     const saved = await createJob(job);
     const updated = await getJobs();
     setJobs(updated);
+    await refreshScheduledShifts();
     return saved;
   }
   async function handleUpdateJobs(id, job){
     await updateJob(id, job);
     const updated = await getJobs();
     setJobs(updated);
+    await refreshScheduledShifts();
   }
   async function handleDeleteJobs(id) {
     await deleteJob(id);

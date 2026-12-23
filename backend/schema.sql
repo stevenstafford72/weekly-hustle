@@ -11,10 +11,14 @@ CREATE TABLE jobs (
     notes TEXT DEFAULT '',
     usual_start TIME,
     usual_end TIME,
+    work_days SMALLINT[] NOT NULL DEFAULT '{}',
+    schedule_filled_until DATE,
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT jobs_usual_hours_pair_check CHECK ((usual_start IS NULL) = (usual_end IS NULL)),
-    CONSTRAINT jobs_usual_hours_differ_check CHECK (usual_start <> usual_end)
+    CONSTRAINT jobs_usual_hours_differ_check CHECK (usual_start <> usual_end),
+    CONSTRAINT jobs_work_days_check CHECK (work_days <@ ARRAY[0, 1, 2, 3, 4, 5, 6]::smallint[]),
+    CONSTRAINT jobs_work_days_need_hours_check CHECK (cardinality(work_days) = 0 OR usual_start IS NOT NULL)
 );
 
 
@@ -29,6 +33,7 @@ CREATE TABLE shifts (
     pay_amount DECIMAL(10,2) CHECK (pay_amount >= 0),
     tips DECIMAL(10,2) NOT NULL DEFAULT 0 CHECK (tips >= 0),
     status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN ('planned', 'completed', 'cancelled')),
+    auto_generated BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK ((start_time IS NULL) = (end_time IS NULL))
 );

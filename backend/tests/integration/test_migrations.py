@@ -248,6 +248,8 @@ def make_pre_006_db(conn):
     expected = schema_check.snapshot(conn, conn.execute("SELECT current_schema() AS s").fetchone()["s"])
     conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_usual_hours_pair_check")
     conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_usual_hours_differ_check")
+    # a later migration (010) put a check on usual_start; it can't exist before 006
+    conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_work_days_need_hours_check")
     conn.execute("ALTER TABLE jobs DROP COLUMN usual_start")
     conn.execute("ALTER TABLE jobs DROP COLUMN usual_end")
     return expected
@@ -259,6 +261,11 @@ def test_migration_006_matches_schema_sql_and_is_rerunnable(scratch_schema):
 
     for _ in range(2):
         conn.execute(MIGRATION_006.read_text())
+    # migration 010 comes after 006: it adds the check that needs the usual hours
+    conn.execute(
+        "ALTER TABLE jobs ADD CONSTRAINT jobs_work_days_need_hours_check "
+        "CHECK (cardinality(work_days) = 0 OR usual_start IS NOT NULL)"
+    )
 
     assert schema_check.diff(expected, schema_check.snapshot(conn, scratch_schema.name)) == []
 
@@ -475,3 +482,46 @@ def test_migration_009_moves_a_salary_into_its_own_column_and_leaves_other_jobs(
         ("Valet", None, None),
         ("Empty salary", None, None),
     ]
+
+
+# --- 010: weekly schedule ---------------------------------------------------------
+
+MIGRATION_010 = BACKEND / "migrations" / "010_weekly_schedule.sql"
+
+
+def make_pre_010_db(conn, name):
+    """schema.sql without the 010 columns and constraints. Returns the schema.sql snapshot."""
+    load_schema(conn)
+    expected = schema_check.snapshot(conn, name)
+    conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_work_days_need_hours_check")
+    conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_work_days_check")
+    conn.execute("ALTER TABLE jobs DROP COLUMN work_days")
+    conn.execute("ALTER TABLE jobs DROP COLUMN schedule_filled_until")
+    conn.execute("ALTER TABLE shifts DROP COLUMN auto_generated")
+    return expected
+
+
+def test_migration_010_matches_schema_sql_and_is_rerunnable(scratch_schema):
+    conn = scratch_schema.conn
+    expected = make_pre_010_db(conn, scratch_schema.name)
+
+    conn.execute(MIGRATION_010.read_text())
+    conn.execute(MIGRATION_010.read_text())
+
+    assert schema_check.diff(expected, schema_check.snapshot(conn, scratch_schema.name)) == []
+
+
+def test_migration_010_keeps_existing_rows_with_no_schedule(scratch_schema):
+    conn = scratch_schema.conn
+    make_pre_010_db(conn, scratch_schema.name)
+    conn.execute("INSERT INTO jobs (name, pay_type) VALUES ('Valet', 'per_gig')")
+    conn.execute(
+        "INSERT INTO shifts (job_id, shift_date, planned_minutes) VALUES (1, '2026-12-23', 60)"
+    )
+
+    conn.execute(MIGRATION_010.read_text())
+
+    job = conn.execute("SELECT work_days, schedule_filled_until FROM jobs").fetchone()
+    shift = conn.execute("SELECT auto_generated FROM shifts").fetchone()
+    assert job["work_days"] == [] and job["schedule_filled_until"] is None
+    assert shift["auto_generated"] is False

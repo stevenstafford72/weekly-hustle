@@ -45,6 +45,13 @@ export function updateJob(id, job) {
     return request(`/jobs/${id}`, { method: "PUT", body: job });
 }
 
+// Asks the backend to create the shifts of every hustle's weekly schedule, six
+// weeks ahead of `today` (the user's own date, "YYYY-MM-DD"). Resolves to { created }.
+export function fillSchedule(today) {
+    const params = new URLSearchParams({ today });
+    return request(`/schedule/fill?${params.toString()}`, { method: "POST" });
+}
+
 export function createShift(shift) {
     return request("/shifts", { method: "POST", body: shift });
 }

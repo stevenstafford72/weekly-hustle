@@ -217,3 +217,26 @@ def test_job_type_detail_is_trimmed_and_blank_means_none(job_payload):
 def test_job_type_detail_has_a_length_limit(job_payload):
     with pytest.raises(ValidationError):
         JobCreate(**{**job_payload, "job_type_detail": "x" * 61})
+
+
+def test_work_days_default_empty_and_are_sorted_without_duplicates(job_payload):
+    assert JobCreate(**job_payload).work_days == []
+
+    job_payload.update(work_days=[4, 0, 4, 2], usual_start="08:00", usual_end="16:00")
+
+    assert JobCreate(**job_payload).work_days == [0, 2, 4]
+
+
+@pytest.mark.parametrize("bad", [[7], [-1]])
+def test_work_days_must_be_monday_to_sunday(job_payload, bad):
+    job_payload.update(work_days=bad, usual_start="08:00", usual_end="16:00")
+
+    with pytest.raises(ValidationError):
+        JobCreate(**job_payload)
+
+
+def test_work_days_need_usual_hours(job_payload):
+    job_payload["work_days"] = [0]
+
+    with pytest.raises(ValidationError):
+        JobCreate(**job_payload)

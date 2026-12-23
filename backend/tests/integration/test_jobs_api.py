@@ -9,7 +9,7 @@ from decimal import Decimal
 
 import pytest
 
-JOB_COLUMNS = "id, name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount, gets_tips, color, notes, usual_start, usual_end"
+JOB_COLUMNS = "id, name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount, gets_tips, color, notes, usual_start, usual_end, work_days"
 
 
 @pytest.fixture
@@ -31,6 +31,7 @@ def full_job():
         "notes": "Weekends only",
         "usual_start": "08:00:00",
         "usual_end": "16:00:00",
+        "work_days": [0, 2, 4],
     }
 
 
