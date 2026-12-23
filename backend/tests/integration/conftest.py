@@ -130,7 +130,7 @@ def db(test_db_url):
         yield conn
 
 
-JOB_COLUMNS = "id, name, job_type, pay_type, hourly_rate, gets_tips, color, notes, usual_start, usual_end"
+JOB_COLUMNS = "id, name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount, gets_tips, color, notes, usual_start, usual_end"
 
 
 @pytest.fixture
@@ -145,8 +145,10 @@ def insert_job(db):
         values = {
             "name": "Dog walking",
             "job_type": "other",
+            "job_type_detail": None,
             "pay_type": "hourly",
             "hourly_rate": Decimal("15.00"),
+            "salary_amount": None,
             "gets_tips": False,
             "color": None,
             "notes": "",
@@ -157,8 +159,9 @@ def insert_job(db):
         values.update(overrides)
         return db.execute(
             f"""
-            INSERT INTO jobs (name, job_type, pay_type, hourly_rate, gets_tips, color, notes, usual_start, usual_end, user_id)
-            VALUES (%(name)s, %(job_type)s, %(pay_type)s, %(hourly_rate)s,
+            INSERT INTO jobs (name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount,
+                              gets_tips, color, notes, usual_start, usual_end, user_id)
+            VALUES (%(name)s, %(job_type)s, %(job_type_detail)s, %(pay_type)s, %(hourly_rate)s, %(salary_amount)s,
                     %(gets_tips)s, %(color)s, %(notes)s, %(usual_start)s, %(usual_end)s, %(user_id)s)
             RETURNING {JOB_COLUMNS}
             """,

@@ -3,13 +3,10 @@
 // dayLane.test.js without a browser.
 
 import { defaultColorFor } from "./hustleColor";
+import { PAY_TYPES, amountPayload } from "./payTypes";
 import { DEFAULT_LENGTH, DEFAULT_START, LENGTH_OPTIONS, STEP, formatClock, toHHMM } from "./timePicker";
 
-export const NEW_JOB_PAY_TYPES = [
-  { value: "hourly", label: "Hourly", suffix: "/hr", placeholder: "18.00", rateLabel: "Hourly rate" },
-  { value: "per_gig", label: "Per gig", suffix: "/hr", placeholder: "15.00", rateLabel: "Minimum hourly" },
-  { value: "salary", label: "Salary", suffix: "/yr", placeholder: "55000", rateLabel: "Yearly salary" },
-];
+export const NEW_JOB_PAY_TYPES = PAY_TYPES;
 
 // The shift the API expects. shift_date is the lane's day, never asked for.
 export function shiftPayload({ jobId, dateStr, startMin, length }) {
@@ -40,7 +37,7 @@ export function newJobPayload({ name, payType, rate, jobs }) {
     name: name.trim(),
     job_type: "other",
     pay_type: payType,
-    hourly_rate: rate === "" || rate == null ? null : Number(rate),
+    ...amountPayload(payType, { hourly_rate: rate, salary_amount: rate }),
     gets_tips: false,
     color: defaultColorFor(payType, jobs),
     notes: "",

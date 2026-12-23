@@ -181,3 +181,39 @@ def test_job_create_rejects_equal_usual_times(job_payload):
         JobCreate(**job_payload)
 
     assert "must be different" in str(exc_info.value)
+
+
+# --- salary amount and "what is Other" ------------------------------------------
+
+
+def test_salary_job_keeps_its_yearly_amount_and_drops_an_hourly_rate(job_payload):
+    job = JobCreate(**{**job_payload, "pay_type": "salary", "salary_amount": "60000", "hourly_rate": "30"})
+
+    assert job.salary_amount == Decimal("60000")
+    assert job.hourly_rate is None
+
+
+@pytest.mark.parametrize("pay_type", ["hourly", "per_gig"])
+def test_other_pay_types_keep_their_rate_and_drop_a_salary_amount(job_payload, pay_type):
+    job = JobCreate(**{**job_payload, "pay_type": pay_type, "hourly_rate": "18", "salary_amount": "60000"})
+
+    assert job.hourly_rate == Decimal("18")
+    assert job.salary_amount is None
+
+
+def test_salary_amount_cannot_be_negative(job_payload):
+    with pytest.raises(ValidationError) as exc_info:
+        JobCreate(**{**job_payload, "pay_type": "salary", "salary_amount": "-1"})
+
+    assert exc_info.value.errors()[0]["loc"] == ("salary_amount",)
+
+
+def test_job_type_detail_is_trimmed_and_blank_means_none(job_payload):
+    assert JobCreate(**{**job_payload, "job_type_detail": "  Dog walking  "}).job_type_detail == "Dog walking"
+    assert JobCreate(**{**job_payload, "job_type_detail": "   "}).job_type_detail is None
+    assert JobCreate(**job_payload).job_type_detail is None
+
+
+def test_job_type_detail_has_a_length_limit(job_payload):
+    with pytest.raises(ValidationError):
+        JobCreate(**{**job_payload, "job_type_detail": "x" * 61})

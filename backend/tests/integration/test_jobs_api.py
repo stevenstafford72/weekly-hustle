@@ -9,7 +9,7 @@ from decimal import Decimal
 
 import pytest
 
-JOB_COLUMNS = "id, name, job_type, pay_type, hourly_rate, gets_tips, color, notes, usual_start, usual_end"
+JOB_COLUMNS = "id, name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount, gets_tips, color, notes, usual_start, usual_end"
 
 
 @pytest.fixture
@@ -21,9 +21,11 @@ def full_job():
     """
     return {
         "name": "Night driving",
-        "job_type": "driving",
+        "job_type": "other",
+        "job_type_detail": "Night driving for a bakery",
         "pay_type": "per_gig",
         "hourly_rate": "18.50",
+        "salary_amount": None,  # only a salary job has one
         "gets_tips": True,
         "color": "#ff8800",
         "notes": "Weekends only",
@@ -309,3 +311,37 @@ def test_create_job_with_invalid_usual_hours_returns_422_and_stores_nothing(clie
 
     assert response.status_code == 422
     assert count_rows(db, "jobs") == 0
+
+
+# --- salary amount and job_type_detail -------------------------------------------
+
+
+def test_a_salary_job_saves_its_yearly_amount_in_its_own_column(client, db):
+    body = {"name": "Momentum", "pay_type": "salary", "salary_amount": "60000"}
+
+    response = client.post("/jobs", json=body)
+
+    assert response.status_code == 201
+    assert response.json()["salary_amount"] == "60000.00"
+    assert response.json()["hourly_rate"] is None
+    stored = fetch_job(db, response.json()["id"])
+    assert (stored["salary_amount"], stored["hourly_rate"]) == (Decimal("60000.00"), None)
+
+
+def test_what_other_work_is_comes_back(client):
+    body = {"name": "Odd jobs", "pay_type": "hourly", "job_type": "other", "job_type_detail": "Dog walking"}
+
+    created = client.post("/jobs", json=body).json()
+    listed = client.get("/jobs").json()
+
+    assert created["job_type_detail"] == "Dog walking"
+    assert listed[0]["job_type_detail"] == "Dog walking"
+
+
+def test_changing_a_job_from_salary_to_hourly_clears_the_salary(client, db):
+    job_id = client.post("/jobs", json={"name": "X", "pay_type": "salary", "salary_amount": "50000"}).json()["id"]
+
+    client.put(f"/jobs/{job_id}", json={"name": "X", "pay_type": "hourly", "hourly_rate": "25", "salary_amount": "50000"})
+
+    stored = fetch_job(db, job_id)
+    assert (stored["salary_amount"], stored["hourly_rate"]) == (None, Decimal("25.00"))

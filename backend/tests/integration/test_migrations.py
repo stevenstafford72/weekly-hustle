@@ -1,5 +1,6 @@
 """The migration files must upgrade an old jobs table without losing data."""
 
+from decimal import Decimal
 from pathlib import Path
 
 import psycopg
@@ -424,3 +425,53 @@ def test_schema_sql_requires_an_owner(scratch_schema):
 
     with pytest.raises(psycopg.errors.NotNullViolation):
         conn.execute("INSERT INTO events (title, event_date, start_time, planned_minutes) VALUES ('X', '2026-12-15', '18:00', 60)")
+
+
+# --- 009: salary_amount and job_type_detail -------------------------------------
+
+MIGRATION_009 = BACKEND / "migrations" / "009_jobs_salary_amount_and_job_type_detail.sql"
+
+
+def make_pre_009_db(conn, name):
+    """schema.sql without the two 009 columns. Returns the schema.sql snapshot."""
+    load_schema(conn)
+    expected = schema_check.snapshot(conn, name)
+    conn.execute("ALTER TABLE jobs DROP COLUMN salary_amount")
+    conn.execute("ALTER TABLE jobs DROP COLUMN job_type_detail")
+    return expected
+
+
+def test_migration_009_matches_schema_sql_and_is_rerunnable(scratch_schema):
+    # Arrange
+    conn = scratch_schema.conn
+    expected = make_pre_009_db(conn, scratch_schema.name)
+
+    # Act: run it twice
+    conn.execute(MIGRATION_009.read_text())
+    conn.execute(MIGRATION_009.read_text())
+
+    # Assert
+    assert schema_check.diff(expected, schema_check.snapshot(conn, scratch_schema.name)) == []
+
+
+def test_migration_009_moves_a_salary_into_its_own_column_and_leaves_other_jobs(scratch_schema):
+    # Arrange: salary jobs used to keep their yearly amount in hourly_rate
+    conn = scratch_schema.conn
+    make_pre_009_db(conn, scratch_schema.name)
+    conn.execute(
+        "INSERT INTO jobs (name, pay_type, hourly_rate) VALUES "
+        "('Momentum', 'salary', 60000), ('Sams Club', 'hourly', 18), ('Valet', 'per_gig', NULL), ('Empty salary', 'salary', NULL)"
+    )
+
+    # Act: twice, the second run must not move anything again
+    conn.execute(MIGRATION_009.read_text())
+    conn.execute(MIGRATION_009.read_text())
+
+    # Assert
+    rows = conn.execute("SELECT name, hourly_rate, salary_amount FROM jobs ORDER BY id").fetchall()
+    assert [(r["name"], r["hourly_rate"], r["salary_amount"]) for r in rows] == [
+        ("Momentum", None, Decimal("60000.00")),
+        ("Sams Club", Decimal("18.00"), None),
+        ("Valet", None, None),
+        ("Empty salary", None, None),
+    ]

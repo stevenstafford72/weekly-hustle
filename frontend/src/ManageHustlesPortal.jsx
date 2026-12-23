@@ -3,6 +3,7 @@ import "./AddShiftPortal.css"; // shared modal look: .shift-modal, .shift-input,
 import "./ManageHustlesPortal.css";
 import { HUSTLE_COLORS, defaultColorFor, sortJobs } from "./hustleColor";
 import { START_OPTIONS, formatClock } from "./timePicker";
+import { PAY_TYPES, amountPayload, jobTypeDetailPayload, payTypeInfo, validateAmount } from "./payTypes";
 import { timeToMinutes, usualHoursPayload, validateUsualHours } from "./usualHours";
 
 export default function ManageHustlesPortal({
@@ -202,6 +203,8 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
     ...EMPTY_JOB,
     ...initial,
     hourly_rate: initial.hourly_rate ?? "",
+    salary_amount: initial.salary_amount ?? "",
+    job_type_detail: initial.job_type_detail ?? "",
     notes: initial.notes ?? "",
     // minutes since midnight, or "" for Not set
     usual_start: timeToMinutes(initial.usual_start) ?? "",
@@ -211,7 +214,7 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [localError, setLocalError] = useState("");
 
-  const pay = PAY_TYPES.find((p) => p.value === form.pay_type) ?? PAY_TYPES[0];
+  const pay = payTypeInfo(form.pay_type);
   const shownError = localError || error;
 
   function set(field, value) {
@@ -242,13 +245,10 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
       return;
     }
 
-    let rate = null;
-    if (form.hourly_rate !== "") {
-      rate = Number(form.hourly_rate);
-      if (!Number.isFinite(rate) || rate < 0) {
-        setLocalError("Enter an hourly rate of 0 or more, or leave it blank.");
-        return;
-      }
+    const amountProblem = validateAmount(form.pay_type, form[pay.field]);
+    if (amountProblem) {
+      setLocalError(amountProblem);
+      return;
     }
 
     const usualProblem = validateUsualHours(form.usual_start, form.usual_end);
@@ -261,8 +261,9 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
       ...usualHoursPayload(form.usual_start, form.usual_end), // PUT overwrites the whole job
       name,
       job_type: form.job_type,
+      ...jobTypeDetailPayload(form.job_type, form.job_type_detail),
       pay_type: form.pay_type,
-      hourly_rate: rate,
+      ...amountPayload(form.pay_type, form),
       gets_tips: form.gets_tips, // no field for it yet; keep what is saved
       color: form.color,
       notes: form.notes.trim(),
@@ -331,6 +332,16 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
             </option>
           ))}
         </select>
+        {form.job_type === "other" && (
+          <input
+            className="shift-input"
+            aria-label="What kind of work is it?"
+            placeholder="What kind of work? (optional) e.g. Dog walking"
+            maxLength={60}
+            value={form.job_type_detail}
+            onChange={(e) => set("job_type_detail", e.target.value)}
+          />
+        )}
       </div>
 
       <div className="shift-field">
@@ -356,8 +367,8 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
               step="0.01"
               aria-label={`${pay.rateLabel} (optional)`}
               placeholder={pay.placeholder}
-              value={form.hourly_rate}
-              onChange={(e) => set("hourly_rate", e.target.value)}
+              value={form[pay.field]}
+              onChange={(e) => set(pay.field, e.target.value)}
             />
             <span className="hm-money-affix" aria-hidden="true">
               {pay.suffix}
@@ -480,21 +491,6 @@ const JOB_TYPES = [
   { value: "other", label: "Other" },
 ];
 
-const PAY_TYPES = [
-  {
-    value: "hourly", label: "Hourly", suffix: "/hr", rateLabel: "Hourly rate", placeholder: "18.00",
-    hint: "Shifts are estimated as hours × your rate.",
-  },
-  {
-    value: "per_gig", label: "Per gig", suffix: "/hr", rateLabel: "Minimum hourly", placeholder: "15.00",
-    hint: "Pay changes from shift to shift? Enter the least you usually make per hour. We use it to estimate your week, so it's a safe floor. When you make more, log the real amount.",
-  },
-  {
-    value: "salary", label: "Salary", suffix: "/yr", rateLabel: "Yearly salary", placeholder: "55000",
-    hint: "Salary jobs are tagged and listed first because they run on a set schedule and a set amount.",
-  },
-];
-
 // Shape every job follows (matches what the form sends to the API).
 // color is saved per job; null = Plain (the quiet black/white card).
 const EMPTY_JOB = {
@@ -502,6 +498,8 @@ const EMPTY_JOB = {
   job_type: "delivery",
   pay_type: "hourly",
   hourly_rate: null,
+  salary_amount: null,
+  job_type_detail: null,
   gets_tips: false,
   color: null,
   notes: "",

@@ -101,13 +101,33 @@ class JobCreate(BaseModel):
     name: str
     job_type: str = 'other'
     pay_type: Literal["salary", "hourly", "per_gig"]
+    # Hourly: the rate. Per shift: an optional guess of what an hour earns.
     hourly_rate: Decimal | None = Field(default=None, ge=0)
+    # Salary: the yearly amount (own column; used to live in hourly_rate)
+    salary_amount: Decimal | None = Field(default=None, ge=0)
+    # What "Other" type of work is, in the user's words
+    job_type_detail: str | None = Field(default=None, max_length=60)
     gets_tips: bool = False
     color: str | None = None
     notes: str = ""
     # A salary job's usual hours: one tap adds a shift with them. Both or neither.
     usual_start: time | None = None
     usual_end: time | None = None
+
+    @field_validator("job_type_detail", mode="before")
+    @classmethod
+    def _strip_detail(cls, value):
+        # blank means "not given"
+        return (value.strip() or None) if isinstance(value, str) else value
+
+    # A job has the one amount that fits its pay type: yearly salary, or an hourly rate
+    @model_validator(mode="after")
+    def _amount_fits_pay_type(self):
+        if self.pay_type == "salary":
+            self.hourly_rate = None
+        else:
+            self.salary_amount = None
+        return self
 
     # Mirrors schema.sql: jobs_usual_hours_pair_check and jobs_usual_hours_differ_check
     @model_validator(mode="after")
@@ -124,7 +144,10 @@ class Job(JobCreate):
 # Every jobs column the API returns. One list for INSERT/UPDATE RETURNING and SELECT,
 # so an endpoint can't silently drop a column. A constant, never user input, so the
 # f-strings that use it are not an injection risk.
-JOB_COLUMNS = "id, name, job_type, pay_type, hourly_rate, gets_tips, color, notes, usual_start, usual_end"
+JOB_COLUMNS = (
+    "id, name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount, "
+    "gets_tips, color, notes, usual_start, usual_end"
+)
 
 class ShiftCreate(BaseModel):
     job_id: int
@@ -228,12 +251,13 @@ def db_check(conn: DbConn, user: CurrentUser):
 def create_job(job: JobCreate, conn: DbConn, user: CurrentUser):
     row = conn.execute(
         f"""
-        INSERT INTO jobs (name, job_type, pay_type, hourly_rate, gets_tips, color, notes, usual_start, usual_end, user_id)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        INSERT INTO jobs (name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount,
+                          gets_tips, color, notes, usual_start, usual_end, user_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING {JOB_COLUMNS}
         """,
-        (job.name, job.job_type, job.pay_type, job.hourly_rate, job.gets_tips, job.color, job.notes,
-         job.usual_start, job.usual_end, user),
+        (job.name, job.job_type, job.job_type_detail, job.pay_type, job.hourly_rate, job.salary_amount,
+         job.gets_tips, job.color, job.notes, job.usual_start, job.usual_end, user),
     ).fetchone()
     return row
 
@@ -242,12 +266,12 @@ def update_job(job_id: int, job: JobCreate, conn: DbConn, user: CurrentUser):
     row = conn.execute(
         f"""
         UPDATE jobs
-        SET name = %s, job_type = %s, pay_type = %s, hourly_rate = %s,
-            gets_tips = %s, color = %s, notes = %s, usual_start = %s, usual_end = %s
+        SET name = %s, job_type = %s, job_type_detail = %s, pay_type = %s, hourly_rate = %s,
+            salary_amount = %s, gets_tips = %s, color = %s, notes = %s, usual_start = %s, usual_end = %s
         WHERE id = %s AND user_id = %s
         RETURNING {JOB_COLUMNS}
         """,
-        (job.name, job.job_type, job.pay_type, job.hourly_rate,
+        (job.name, job.job_type, job.job_type_detail, job.pay_type, job.hourly_rate, job.salary_amount,
          job.gets_tips, job.color, job.notes, job.usual_start, job.usual_end, job_id, user),
     ).fetchone()
     if row is None:
