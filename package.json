@@ -1,0 +1,21 @@
+{
+  "name": "weekly_hustle",
+  "version": "1.0.0",
+  "description": "As a college student juggling\r - Full Time Job\r - Part Time Job\r - School\r - Family Responsibilities",
+  "main": "index.js",
+  "scripts": {},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stevenstafford72/weekly-hustle.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/stevenstafford72/weekly-hustle/issues"
+  },
+  "homepage": "https://github.com/stevenstafford72/weekly-hustle#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12"
+  }
+}
