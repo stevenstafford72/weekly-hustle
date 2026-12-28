@@ -1,9 +1,9 @@
 name: Playwright Tests
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, dev ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, dev ]
 jobs:
   test:
     timeout-minutes: 60
@@ -17,6 +17,14 @@ jobs:
       run: npm ci
     - name: Install Playwright Browsers
       run: npx playwright install --with-deps
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - run: pip install -r backend/requirements.txt
+    - run: |
+        cd backend
+        nohup uvicorn app.main:app --port 8000 &
+        sleep 5
     - name: Run Playwright tests
       run: npx playwright test
     - uses: actions/upload-artifact@v4
