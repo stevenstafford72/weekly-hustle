@@ -7,6 +7,18 @@ on:
 jobs:
   test:
     timeout-minutes: 60
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-retries 10
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
@@ -23,8 +35,8 @@ jobs:
     - run: pip install -r backend/requirements.txt
     - run: |
         cd backend
-        nohup uvicorn app.main:app --port 8000 &
-        sleep 5
+        nohup uvicorn main:app --port 8000 &
+        curl -f --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/docs
     - name: Run Playwright tests
       run: npx playwright test
     - uses: actions/upload-artifact@v4
