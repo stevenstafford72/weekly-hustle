@@ -52,6 +52,11 @@ describe("newJobPayload", () => {
     expect(newJobPayload({ name: "Valet", payType: "hourly", rate: "", jobs: [] }).hourly_rate).toBeNull();
   });
 
+  it("saves a salary job's amount as its yearly salary, not an hourly rate", () => {
+    const job = newJobPayload({ name: "Momentum", payType: "salary", rate: "60000", jobs: [] });
+    expect(job).toMatchObject({ hourly_rate: null, salary_amount: 60000 });
+  });
+
   it("picks the next free color for an hourly job and Plain for a salary job", () => {
     const jobs = [{ color: HUSTLE_COLORS[0].value }];
     expect(newJobPayload({ name: "A", payType: "per_gig", rate: "", jobs }).color).toBe(HUSTLE_COLORS[1].value);

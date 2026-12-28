@@ -1,4 +1,4 @@
-from datetime import date, time
+from datetime import date, time, timedelta
 from decimal import Decimal
 import os
 from typing import Annotated, Literal
@@ -13,6 +13,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from psycopg import sql
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+from pay import LOOKBACK_DAYS, week_summary
+from paydays import paydays_between
+from schedule import SCHEDULE_WEEKS, schedule_dates, shift_minutes
 
 load_dotenv()
 
@@ -101,21 +105,85 @@ class JobCreate(BaseModel):
     name: str
     job_type: str = 'other'
     pay_type: Literal["salary", "hourly", "per_gig"]
+    # Hourly: the rate. Per shift: an optional guess of what an hour earns.
     hourly_rate: Decimal | None = Field(default=None, ge=0)
+    # Salary: the yearly amount (own column; used to live in hourly_rate)
+    salary_amount: Decimal | None = Field(default=None, ge=0)
+    # What "Other" type of work is, in the user's words
+    job_type_detail: str | None = Field(default=None, max_length=60)
     gets_tips: bool = False
     color: str | None = None
     notes: str = ""
     # A salary job's usual hours: one tap adds a shift with them. Both or neither.
     usual_start: time | None = None
     usual_end: time | None = None
+    # The days of the week this job is worked, Monday = 0 ... Sunday = 6. With usual
+    # hours, the app creates real shifts for them (see /schedule/fill).
+    work_days: list[int] = Field(default_factory=list)
 
-    # Mirrors schema.sql: jobs_usual_hours_pair_check and jobs_usual_hours_differ_check
+    # How this job pays. "per_shift" = paid out at the end of each shift, so there are
+    # no paydays; the others need the last payday, and every other payday is counted
+    # from it, forwards and backwards (see paydays.py).
+    pay_frequency: Literal["per_shift", "weekly", "biweekly", "semimonthly", "monthly"] | None = None
+    last_payday: date | None = None
+    # What the user took home on the last payday, and the check before deductions
+    # (optional). Used to estimate the next checks.
+    check_take_home: Decimal | None = Field(default=None, ge=0)
+    check_gross: Decimal | None = Field(default=None, ge=0)
+    # Tips: none, cash (paid out each shift) or on the paycheck. gets_tips is the
+    # same fact as a yes/no and is kept in step with it.
+    tips_paid: Literal["none", "cash", "check"] = "none"
+
+    @model_validator(mode="after")
+    def _payday_fields(self):
+        # Mirrors schema.sql: jobs_last_payday_check, jobs_check_needs_payday_check
+        if self.pay_frequency in ("weekly", "biweekly", "semimonthly", "monthly"):
+            if self.last_payday is None:
+                raise ValueError("last_payday is needed when the job is paid on a schedule")
+        elif self.last_payday is not None:
+            raise ValueError("last_payday only goes with a weekly, bi-weekly, semi-monthly or monthly pay schedule")
+        if self.last_payday is None:
+            self.check_take_home = None
+            self.check_gross = None
+        # an older client that only sends gets_tips means cash tips
+        if self.tips_paid == "none" and self.gets_tips:
+            self.tips_paid = "cash"
+        self.gets_tips = self.tips_paid != "none"
+        return self
+
+    @field_validator("work_days")
+    @classmethod
+    def _valid_work_days(cls, days):
+        # Mirrors schema.sql: jobs_work_days_check. Duplicates collapse, order is stable.
+        if any(d < 0 or d > 6 for d in days):
+            raise ValueError("work_days must be numbers 0 (Monday) to 6 (Sunday)")
+        return sorted(set(days))
+
+    @field_validator("job_type_detail", mode="before")
+    @classmethod
+    def _strip_detail(cls, value):
+        # blank means "not given"
+        return (value.strip() or None) if isinstance(value, str) else value
+
+    # A job has the one amount that fits its pay type: yearly salary, or an hourly rate
+    @model_validator(mode="after")
+    def _amount_fits_pay_type(self):
+        if self.pay_type == "salary":
+            self.hourly_rate = None
+        else:
+            self.salary_amount = None
+        return self
+
+    # Mirrors schema.sql: jobs_usual_hours_pair_check, jobs_usual_hours_differ_check
+    # and jobs_work_days_need_hours_check
     @model_validator(mode="after")
     def _usual_hours(self):
         if (self.usual_start is None) != (self.usual_end is None):
             raise ValueError("usual_start and usual_end must both be set or both be empty")
         if self.usual_start is not None and self.usual_start == self.usual_end:
             raise ValueError("usual_start and usual_end must be different")
+        if self.work_days and self.usual_start is None:
+            raise ValueError("work_days needs usual_start and usual_end")
         return self
 
 class Job(JobCreate):
@@ -124,7 +192,11 @@ class Job(JobCreate):
 # Every jobs column the API returns. One list for INSERT/UPDATE RETURNING and SELECT,
 # so an endpoint can't silently drop a column. A constant, never user input, so the
 # f-strings that use it are not an injection risk.
-JOB_COLUMNS = "id, name, job_type, pay_type, hourly_rate, gets_tips, color, notes, usual_start, usual_end"
+JOB_COLUMNS = (
+    "id, name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount, "
+    "gets_tips, color, notes, usual_start, usual_end, work_days, pay_frequency, last_payday, "
+    "check_take_home, check_gross, tips_paid"
+)
 
 class ShiftCreate(BaseModel):
     job_id: int
@@ -228,12 +300,15 @@ def db_check(conn: DbConn, user: CurrentUser):
 def create_job(job: JobCreate, conn: DbConn, user: CurrentUser):
     row = conn.execute(
         f"""
-        INSERT INTO jobs (name, job_type, pay_type, hourly_rate, gets_tips, color, notes, usual_start, usual_end, user_id)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        INSERT INTO jobs (name, job_type, job_type_detail, pay_type, hourly_rate, salary_amount,
+                          gets_tips, color, notes, usual_start, usual_end, work_days, pay_frequency, last_payday,
+                          check_take_home, check_gross, tips_paid, user_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::smallint[], %s, %s, %s, %s, %s, %s)
         RETURNING {JOB_COLUMNS}
         """,
-        (job.name, job.job_type, job.pay_type, job.hourly_rate, job.gets_tips, job.color, job.notes,
-         job.usual_start, job.usual_end, user),
+        (job.name, job.job_type, job.job_type_detail, job.pay_type, job.hourly_rate, job.salary_amount,
+         job.gets_tips, job.color, job.notes, job.usual_start, job.usual_end, job.work_days, job.pay_frequency, job.last_payday,
+         job.check_take_home, job.check_gross, job.tips_paid, user),
     ).fetchone()
     return row
 
@@ -242,13 +317,27 @@ def update_job(job_id: int, job: JobCreate, conn: DbConn, user: CurrentUser):
     row = conn.execute(
         f"""
         UPDATE jobs
-        SET name = %s, job_type = %s, pay_type = %s, hourly_rate = %s,
-            gets_tips = %s, color = %s, notes = %s, usual_start = %s, usual_end = %s
+        SET name = %s, job_type = %s, job_type_detail = %s, pay_type = %s, hourly_rate = %s,
+            salary_amount = %s, gets_tips = %s, color = %s, notes = %s, usual_start = %s, usual_end = %s,
+            -- A changed schedule is filled from scratch (/schedule/fill replaces its future
+            -- generated shifts). A schedule that was just removed keeps its mark, so the
+            -- next fill knows to clean up after it.
+            schedule_filled_until = CASE
+                WHEN cardinality(%s::smallint[]) > 0
+                     AND (work_days, usual_start, usual_end) IS DISTINCT FROM (%s::smallint[], %s::time, %s::time)
+                THEN NULL
+                ELSE schedule_filled_until
+            END,
+            work_days = %s::smallint[], pay_frequency = %s, last_payday = %s,
+            check_take_home = %s, check_gross = %s, tips_paid = %s
         WHERE id = %s AND user_id = %s
         RETURNING {JOB_COLUMNS}
         """,
-        (job.name, job.job_type, job.pay_type, job.hourly_rate,
-         job.gets_tips, job.color, job.notes, job.usual_start, job.usual_end, job_id, user),
+        (job.name, job.job_type, job.job_type_detail, job.pay_type, job.hourly_rate, job.salary_amount,
+         job.gets_tips, job.color, job.notes, job.usual_start, job.usual_end,
+         job.work_days, job.work_days, job.usual_start, job.usual_end, job.work_days,
+         job.pay_frequency, job.last_payday, job.check_take_home, job.check_gross, job.tips_paid,
+         job_id, user),
     ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Job not found")
@@ -321,6 +410,132 @@ def create_shift(shift: ShiftCreate, conn: DbConn, user: CurrentUser):
     ).fetchone()
     return row
 
+@app.post("/schedule/fill")
+def fill_schedule(conn: DbConn, user: CurrentUser, today: date | None = None):
+    """Create real shifts from each job's weekly schedule, six weeks ahead of `today`.
+
+    Called whenever the app opens or a week is shown, so the schedule is never
+    behind. It only ever adds: a generated shift the user deleted stays deleted,
+    because each job remembers how far it has been filled. When a job's schedule
+    changed (or was removed), its future generated shifts are replaced first; shifts
+    the user edited are theirs (auto_generated is false) and are never touched.
+    `today` is the user's own date (the server's clock may be a day off).
+    """
+    today = today or date.today()
+    target = today + timedelta(weeks=SCHEDULE_WEEKS)
+    jobs = conn.execute(
+        "SELECT id, work_days, usual_start, usual_end, schedule_filled_until FROM jobs WHERE user_id = %s",
+        (user,),
+    ).fetchall()
+
+    created = 0
+    for job in jobs:
+        filled = job["schedule_filled_until"]
+        if not job["work_days"]:
+            if filled is not None:  # the schedule was removed: clean up after it
+                conn.execute(
+                    "DELETE FROM shifts WHERE job_id = %s AND auto_generated AND shift_date >= %s",
+                    (job["id"], today),
+                )
+                conn.execute("UPDATE jobs SET schedule_filled_until = NULL WHERE id = %s", (job["id"],))
+            continue
+
+        if filled is None:  # new or changed schedule: replace what it made before
+            conn.execute(
+                "DELETE FROM shifts WHERE job_id = %s AND auto_generated AND shift_date >= %s",
+                (job["id"], today),
+            )
+            first = today
+        else:
+            first = max(filled + timedelta(days=1), today)
+        if first > target:
+            continue
+
+        dates = schedule_dates(job["work_days"], first, target)
+        if dates:
+            created += conn.execute(
+                """
+                INSERT INTO shifts (job_id, shift_date, start_time, end_time, planned_minutes, auto_generated)
+                SELECT %s, t.day, %s, %s, %s, TRUE FROM unnest(%s::date[]) AS t(day)
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM shifts s
+                    WHERE s.job_id = %s AND s.shift_date = t.day AND s.start_time = %s
+                )
+                """,
+                (job["id"], job["usual_start"], job["usual_end"],
+                 shift_minutes(job["usual_start"], job["usual_end"]), dates, job["id"], job["usual_start"]),
+            ).rowcount
+        conn.execute("UPDATE jobs SET schedule_filled_until = %s WHERE id = %s", (target, job["id"]))
+    return {"created": created}
+
+
+@app.get("/weekly-summary")
+def weekly_summary(start: date, end: date, conn: DbConn, user: CurrentUser, today: date | None = None):
+    """The week's planned and made money for the earnings report.
+
+    `today` is the user's own date (what counts as already worked); it defaults
+    to the server's.
+    """
+    jobs = conn.execute(f"SELECT {JOB_COLUMNS} FROM jobs WHERE user_id = %s ORDER BY id", (user,)).fetchall()
+    shifts = conn.execute(
+        """
+        SELECT s.job_id, s.shift_date, s.planned_minutes, s.actual_minutes, s.pay_amount, s.tips, s.status
+        FROM shifts s JOIN jobs j ON j.id = s.job_id
+        WHERE j.user_id = %s AND s.shift_date BETWEEN %s AND %s
+        """,
+        (user, start - timedelta(days=LOOKBACK_DAYS), end),
+    ).fetchall()
+    entries = conn.execute(
+        """
+        SELECT p.job_id, p.pay_date, p.take_home, p.gross
+        FROM paydays p JOIN jobs j ON j.id = p.job_id
+        WHERE j.user_id = %s
+        """,
+        (user,),
+    ).fetchall()
+    return week_summary(start, end, jobs, shifts, today or date.today(), entries)
+
+
+class PaydayEntry(BaseModel):
+    take_home: Decimal = Field(ge=0)
+    gross: Decimal | None = Field(default=None, ge=0)
+
+
+def _owned_scheduled_job(conn, job_id: int, pay_date: date, user):
+    """The user's job, 404 if it isn't theirs; 422 if pay_date is not one of its paydays."""
+    job = conn.execute(
+        "SELECT id, pay_frequency, last_payday FROM jobs WHERE id = %s AND user_id = %s", (job_id, user)
+    ).fetchone()
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if job["last_payday"] is None or not paydays_between(job["pay_frequency"], job["last_payday"], pay_date, pay_date):
+        raise HTTPException(status_code=422, detail="That date is not a payday of this job")
+    return job
+
+
+@app.put("/paydays/{job_id}/{pay_date}")
+def save_payday(job_id: int, pay_date: date, entry: PaydayEntry, conn: DbConn, user: CurrentUser):
+    """What the user took home on one payday (and the check before deductions, if known)."""
+    _owned_scheduled_job(conn, job_id, pay_date, user)
+    return conn.execute(
+        """
+        INSERT INTO paydays (job_id, pay_date, take_home, gross) VALUES (%s, %s, %s, %s)
+        ON CONFLICT (job_id, pay_date) DO UPDATE SET take_home = EXCLUDED.take_home, gross = EXCLUDED.gross
+        RETURNING job_id, pay_date, take_home, gross
+        """,
+        (job_id, pay_date, entry.take_home, entry.gross),
+    ).fetchone()
+
+
+@app.delete("/paydays/{job_id}/{pay_date}")
+def clear_payday(job_id: int, pay_date: date, conn: DbConn, user: CurrentUser):
+    """Forget what was entered for a payday; it goes back to the estimate."""
+    if conn.execute("SELECT 1 FROM jobs WHERE id = %s AND user_id = %s", (job_id, user)).fetchone() is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    conn.execute("DELETE FROM paydays WHERE job_id = %s AND pay_date = %s", (job_id, pay_date))
+    return {"deleted": pay_date}
+
+
 @app.get("/weekly-shifts")
 def list_weekly_shifts(start: date, end: date, conn: DbConn, user: CurrentUser):
     rows = conn.execute(
@@ -330,10 +545,14 @@ def list_weekly_shifts(start: date, end: date, conn: DbConn, user: CurrentUser):
                j.name AS job_name,
                j.color AS job_color,
                j.pay_type,
+               j.tips_paid,
                s.shift_date,
                s.start_time,
                s.end_time,
                s.planned_minutes,
+               s.pay_amount,
+               s.tips,
+               s.status,
                ROUND(COALESCE(s.pay_amount, j.hourly_rate * s.planned_minutes / 60), 2) AS pay
         FROM shifts s
         JOIN jobs j ON j.id = s.job_id
@@ -378,6 +597,8 @@ def update_shift(shift_id: int, changes: ShiftUpdate, conn: DbConn, user: Curren
     # Column names come from the model's own fields; this makes that explicit.
     assert set(values) <= set(SHIFT_UPDATE_COLUMNS)
     assignments = sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(column)) for column in values)
+    # An edited shift is the user's own now: a changed weekly schedule must not replace it
+    assignments = sql.SQL("{}, auto_generated = FALSE").format(assignments)
     # Joined to jobs so a shift is only found through its owner: someone else's is a 404.
     row = conn.execute(
         sql.SQL(

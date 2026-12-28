@@ -41,6 +41,10 @@ Run it after every migration and before a release.
 | 006 | `006_add_usual_hours.sql` | Adds `jobs.usual_start` and `jobs.usual_end` (a salary job's usual hours) with checks: both set or both empty, and different | 2026-12-21 (drift check clean) | 2026-12-22 | #85 |
 | 007 | `007_add_user_id.sql` | Adds nullable `user_id` (to `auth.users`, cascade) on `jobs` and `events`, two indexes, and row level security (no policies) on `jobs`, `shifts`, `events` | 2026-12-21 (drift check clean; RLS to confirm in the table editor) | 2026-12-22 | #88 |
 | 008 | `008_require_user_id.sql` | Makes `jobs.user_id` and `events.user_id` NOT NULL; refuses while any row has no owner | 2026-12-22 | 2026-12-22 | #92 |
+| 009 | `009_jobs_salary_amount_and_job_type_detail.sql` | Adds `jobs.salary_amount` (yearly pay of a salary job, moved out of `hourly_rate` for existing salary rows) and `jobs.job_type_detail` (what "Other" work is) | pending | pending | #102 |
+| 010 | `010_weekly_schedule.sql` | Adds `jobs.work_days` (days of the week a job is worked), `jobs.schedule_filled_until` and `shifts.auto_generated`, with checks (valid days; a schedule needs usual hours) | pending | pending | #103 |
+| 011 | `011_pay_schedule.sql` | Adds `jobs.pay_frequency` (weekly, biweekly, semimonthly, monthly) and `jobs.next_payday`, set together or not at all | pending | pending | #105 |
+| 012 | `012_pay_how_and_paydays.sql` | Renames `jobs.next_payday` to `last_payday`, adds `per_shift` to `pay_frequency`, `jobs.check_take_home` / `check_gross`, `jobs.tips_paid`, and the `paydays` table (what the user entered for a payday) | pending | pending | #108 |
 
 ## Claiming existing rows (before 008)
 

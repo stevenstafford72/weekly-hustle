@@ -45,6 +45,23 @@ export function updateJob(id, job) {
     return request(`/jobs/${id}`, { method: "PUT", body: job });
 }
 
+// Asks the backend to create the shifts of every hustle's weekly schedule, six
+// weeks ahead of `today` (the user's own date, "YYYY-MM-DD"). Resolves to { created }.
+export function fillSchedule(today) {
+    const params = new URLSearchParams({ today });
+    return request(`/schedule/fill?${params.toString()}`, { method: "POST" });
+}
+
+// What the user took home on one payday: { take_home, gross? } (dollars).
+// 422 if the date is not one of the job's paydays.
+export function savePayday(jobId, payDate, body) {
+    return request(`/paydays/${jobId}/${payDate}`, { method: "PUT", body });
+}
+
+export function clearPayday(jobId, payDate) {
+    return request(`/paydays/${jobId}/${payDate}`, { method: "DELETE" });
+}
+
 export function createShift(shift) {
     return request("/shifts", { method: "POST", body: shift });
 }
@@ -69,11 +86,13 @@ export function deleteShift(id) {
 
 // Planned and made earnings for a week (shape: see earnings.js). The backend
 // endpoint does not exist yet (#64), so nothing calls this until it does.
-export async function getWeeklySummary(start, end) {
+// `today` ("YYYY-MM-DD", the user's own date) decides which shifts count as already made.
+export async function getWeeklySummary(start, end, today) {
     if (!start || !end) {
         throw new Error("Start and end dates are required");
     }
     const params = new URLSearchParams({ start, end });
+    if (today) params.set("today", today);
     return request(`/weekly-summary?${params.toString()}`);
 }
 

@@ -372,3 +372,17 @@
 .card-remove {
   color: var(--danger);
 }
+
+/* "What I made" and "Tips" in a shift's card pop-up */
+.card-money {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.card-money-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}

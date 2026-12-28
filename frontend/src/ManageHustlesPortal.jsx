@@ -3,7 +3,18 @@ import "./AddShiftPortal.css"; // shared modal look: .shift-modal, .shift-input,
 import "./ManageHustlesPortal.css";
 import { HUSTLE_COLORS, defaultColorFor, sortJobs } from "./hustleColor";
 import { START_OPTIONS, formatClock } from "./timePicker";
+import { PAY_TYPES, amountPayload, jobTypeDetailPayload, payTypeInfo, validateAmount } from "./payTypes";
 import { timeToMinutes, usualHoursPayload, validateUsualHours } from "./usualHours";
+import {
+  PAY_FREQUENCIES,
+  TIPS_PAID,
+  hasPaydays,
+  paySchedulePayload,
+  salaryBreakdown,
+  validatePaySchedule,
+} from "./paySchedule";
+import { WEEKDAYS, describeDays, toggleDay, validateSchedule } from "./workDays";
+import { toDateString } from "./week";
 
 export default function ManageHustlesPortal({
   jobs = [],
@@ -202,16 +213,24 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
     ...EMPTY_JOB,
     ...initial,
     hourly_rate: initial.hourly_rate ?? "",
+    salary_amount: initial.salary_amount ?? "",
+    job_type_detail: initial.job_type_detail ?? "",
     notes: initial.notes ?? "",
     // minutes since midnight, or "" for Not set
     usual_start: timeToMinutes(initial.usual_start) ?? "",
     usual_end: timeToMinutes(initial.usual_end) ?? "",
+    work_days: initial.work_days ?? [],
+    pay_frequency: initial.pay_frequency ?? "",
+    last_payday: initial.last_payday ?? "",
+    check_take_home: initial.check_take_home ?? "",
+    check_gross: initial.check_gross ?? "",
+    tips_paid: initial.tips_paid ?? (initial.gets_tips ? "cash" : "none"),
   }));
   const [colorChosen, setColorChosen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [localError, setLocalError] = useState("");
 
-  const pay = PAY_TYPES.find((p) => p.value === form.pay_type) ?? PAY_TYPES[0];
+  const pay = payTypeInfo(form.pay_type);
   const shownError = localError || error;
 
   function set(field, value) {
@@ -242,13 +261,10 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
       return;
     }
 
-    let rate = null;
-    if (form.hourly_rate !== "") {
-      rate = Number(form.hourly_rate);
-      if (!Number.isFinite(rate) || rate < 0) {
-        setLocalError("Enter an hourly rate of 0 or more, or leave it blank.");
-        return;
-      }
+    const amountProblem = validateAmount(form.pay_type, form[pay.field]);
+    if (amountProblem) {
+      setLocalError(amountProblem);
+      return;
     }
 
     const usualProblem = validateUsualHours(form.usual_start, form.usual_end);
@@ -257,13 +273,34 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
       return;
     }
 
+    const scheduleProblem = validateSchedule(form.work_days, form.usual_start, form.usual_end);
+    if (scheduleProblem) {
+      setLocalError(scheduleProblem);
+      return;
+    }
+
+    const paydayProblem = validatePaySchedule(
+      form.pay_frequency,
+      form.last_payday,
+      form.check_take_home,
+      form.check_gross,
+      toDateString(new Date())
+    );
+    if (paydayProblem) {
+      setLocalError(paydayProblem);
+      return;
+    }
+
     onSave({
+      ...paySchedulePayload(form.pay_frequency, form.last_payday, form.check_take_home, form.check_gross),
+      work_days: form.work_days,
       ...usualHoursPayload(form.usual_start, form.usual_end), // PUT overwrites the whole job
       name,
       job_type: form.job_type,
+      ...jobTypeDetailPayload(form.job_type, form.job_type_detail),
       pay_type: form.pay_type,
-      hourly_rate: rate,
-      gets_tips: form.gets_tips, // no field for it yet; keep what is saved
+      ...amountPayload(form.pay_type, form),
+      tips_paid: form.tips_paid,
       color: form.color,
       notes: form.notes.trim(),
     });
@@ -331,6 +368,16 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
             </option>
           ))}
         </select>
+        {form.job_type === "other" && (
+          <input
+            className="shift-input"
+            aria-label="What kind of work is it?"
+            placeholder="What kind of work? (optional) e.g. Dog walking"
+            maxLength={60}
+            value={form.job_type_detail}
+            onChange={(e) => set("job_type_detail", e.target.value)}
+          />
+        )}
       </div>
 
       <div className="shift-field">
@@ -356,8 +403,8 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
               step="0.01"
               aria-label={`${pay.rateLabel} (optional)`}
               placeholder={pay.placeholder}
-              value={form.hourly_rate}
-              onChange={(e) => set("hourly_rate", e.target.value)}
+              value={form[pay.field]}
+              onChange={(e) => set(pay.field, e.target.value)}
             />
             <span className="hm-money-affix" aria-hidden="true">
               {pay.suffix}
@@ -366,26 +413,138 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
         </div>
         <p className="hm-hint">{pay.hint}</p>
 
-        {form.pay_type === "salary" && (
-          <div className="hm-usual">
-            <div className="hm-usual-field">
-              <label htmlFor="hm-usual-start" className="shift-label">
-                Usual start
-              </label>
-              <UsualSelect id="hm-usual-start" value={form.usual_start} onChange={(v) => set("usual_start", v)} />
-            </div>
-            <div className="hm-usual-field">
-              <label htmlFor="hm-usual-end" className="shift-label">
-                Usual end
-              </label>
-              <UsualSelect id="hm-usual-end" value={form.usual_end} onChange={(v) => set("usual_end", v)} />
-            </div>
-            <p className="hm-hint hm-usual-hint">
-              One tap on this job in a day's + adds a shift with these hours. Changing them only affects
-              shifts you add afterwards.
-            </p>
+        <div className="hm-usual">
+          <div className="shift-label" id="hm-days-label">
+            Days you work <span className="hm-optional">optional</span>
           </div>
-        )}
+          <div className="hm-days" role="group" aria-labelledby="hm-days-label">
+            {WEEKDAYS.map((d) => (
+              <button
+                key={d.value}
+                type="button"
+                className={"hm-day" + (form.work_days.includes(d.value) ? " is-on" : "")}
+                aria-pressed={form.work_days.includes(d.value)}
+                aria-label={d.full}
+                onClick={() => set("work_days", toggleDay(form.work_days, d.value))}
+              >
+                {d.short}
+              </button>
+            ))}
+          </div>
+          <div className="hm-usual-field">
+            <label htmlFor="hm-usual-start" className="shift-label">
+              Usual start
+            </label>
+            <UsualSelect id="hm-usual-start" value={form.usual_start} onChange={(v) => set("usual_start", v)} />
+          </div>
+          <div className="hm-usual-field">
+            <label htmlFor="hm-usual-end" className="shift-label">
+              Usual end
+            </label>
+            <UsualSelect id="hm-usual-end" value={form.usual_end} onChange={(v) => set("usual_end", v)} />
+          </div>
+          <p className="hm-hint hm-usual-hint">
+            {form.work_days.length > 0
+              ? `Shifts are added for you every ${describeDays(form.work_days)}, six weeks ahead. Delete or change any of them on the board.`
+              : "One tap on this hustle in a day's + adds a shift with these hours. Pick days to have them added for you."}
+            {form.work_days.length > 0 && form.pay_type === "salary"
+              ? ` Your salary is split over ${form.work_days.length} work ${form.work_days.length === 1 ? "day" : "days"} a week.`
+              : ""}
+          </p>
+        </div>
+      </div>
+
+      <div className="shift-field">
+        <div className="hm-usual">
+          <div className="hm-usual-field hm-wide">
+            <label htmlFor="hm-pay-frequency" className="shift-label">
+              How often you get paid <span className="hm-optional">optional</span>
+            </label>
+            <select
+              id="hm-pay-frequency"
+              className="shift-input"
+              value={form.pay_frequency}
+              onChange={(e) => set("pay_frequency", e.target.value)}
+            >
+              <option value="">Not set</option>
+              {PAY_FREQUENCIES.map((f) => (
+                <option key={f.value} value={f.value}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          {hasPaydays(form.pay_frequency) && (
+            <>
+              <div className="hm-usual-field">
+                <label htmlFor="hm-last-payday" className="shift-label">
+                  Your last payday
+                </label>
+                <input
+                  id="hm-last-payday"
+                  type="date"
+                  className="shift-input"
+                  max={toDateString(new Date())}
+                  value={form.last_payday}
+                  onChange={(e) => set("last_payday", e.target.value)}
+                />
+              </div>
+              <div className="hm-usual-field">
+                <label htmlFor="hm-take-home" className="shift-label">
+                  What you took home <span className="hm-optional">optional</span>
+                </label>
+                <input
+                  id="hm-take-home"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  placeholder="$ on that day"
+                  className="shift-input"
+                  value={form.check_take_home}
+                  onChange={(e) => set("check_take_home", e.target.value)}
+                />
+              </div>
+              {form.pay_type !== "salary" && (
+                <div className="hm-usual-field">
+                  <label htmlFor="hm-check-gross" className="shift-label">
+                    Before taxes <span className="hm-optional">optional</span>
+                  </label>
+                  <input
+                    id="hm-check-gross"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    placeholder="$ from your pay stub"
+                    className="shift-input"
+                    value={form.check_gross}
+                    onChange={(e) => set("check_gross", e.target.value)}
+                  />
+                </div>
+              )}
+            </>
+          )}
+          <p className="hm-hint hm-usual-hint">{payHint(form)}</p>
+        </div>
+      </div>
+
+      <div className="shift-field">
+        <label htmlFor="hm-tips-paid" className="shift-label">
+          Tips
+        </label>
+        <select
+          id="hm-tips-paid"
+          className="shift-input"
+          value={form.tips_paid}
+          onChange={(e) => set("tips_paid", e.target.value)}
+        >
+          {TIPS_PAID.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="shift-field">
@@ -480,21 +639,6 @@ const JOB_TYPES = [
   { value: "other", label: "Other" },
 ];
 
-const PAY_TYPES = [
-  {
-    value: "hourly", label: "Hourly", suffix: "/hr", rateLabel: "Hourly rate", placeholder: "18.00",
-    hint: "Shifts are estimated as hours × your rate.",
-  },
-  {
-    value: "per_gig", label: "Per gig", suffix: "/hr", rateLabel: "Minimum hourly", placeholder: "15.00",
-    hint: "Pay changes from shift to shift? Enter the least you usually make per hour. We use it to estimate your week, so it's a safe floor. When you make more, log the real amount.",
-  },
-  {
-    value: "salary", label: "Salary", suffix: "/yr", rateLabel: "Yearly salary", placeholder: "55000",
-    hint: "Salary jobs are tagged and listed first because they run on a set schedule and a set amount.",
-  },
-];
-
 // Shape every job follows (matches what the form sends to the API).
 // color is saved per job; null = Plain (the quiet black/white card).
 const EMPTY_JOB = {
@@ -502,10 +646,41 @@ const EMPTY_JOB = {
   job_type: "delivery",
   pay_type: "hourly",
   hourly_rate: null,
+  salary_amount: null,
+  job_type_detail: null,
   gets_tips: false,
   color: null,
   notes: "",
   usual_start: null,
   usual_end: null,
+  work_days: [],
+  pay_frequency: null,
+  last_payday: null,
+  check_take_home: null,
+  check_gross: null,
+  tips_paid: "none",
 };
+
+const dollars = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
+
+// The line under the pay schedule: what the app will do with it. For a salary it
+// shows the maths of one check, so a deduction like insurance is easy to see.
+function payHint(form) {
+  if (!form.pay_frequency) return "Say how you get paid and the app lists your paydays and estimates each check.";
+  if (!hasPaydays(form.pay_frequency)) {
+    return "Paid at the end of each shift, so there are no paydays. Enter what you made on each shift's card.";
+  }
+  if (form.pay_type === "salary") {
+    const parts = salaryBreakdown(form.salary_amount, form.pay_frequency, form.check_take_home);
+    if (parts && parts.takenOut !== null) {
+      return `${dollars(Number(form.salary_amount))} a year is ${dollars(parts.gross)} a check before taxes. You took home ${dollars(Number(form.check_take_home))}, so about ${dollars(parts.takenOut)} (${parts.percent}%) is taken out for taxes, insurance and the rest. Future checks use your take-home.`;
+    }
+    if (parts) {
+      return `${dollars(Number(form.salary_amount))} a year is ${dollars(parts.gross)} a check before taxes. Add what you took home and the app shows the rest.`;
+    }
+    return "Add your yearly salary above, and the app splits it into checks.";
+  }
+  return "Each check is estimated from your shifts since the last payday × your rate, then the share you took home last time. Add before taxes to get that share.";
+}
+
 

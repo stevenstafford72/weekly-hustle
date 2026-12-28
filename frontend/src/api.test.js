@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createEvent, createJob, createShift, deleteEvent, getEvents, getLastShift, getWeeklySummary, updateEvent, updateShift } from "./api";
+import { createEvent, createJob, createShift, deleteEvent, clearPayday, fillSchedule, getEvents, getLastShift, getWeeklySummary, savePayday, updateEvent, updateShift } from "./api";
 
 // The real client needs project keys; tests control the session instead.
 const auth = vi.hoisted(() => ({ getSession: vi.fn(), signOut: vi.fn() }));
@@ -201,5 +201,44 @@ describe("getLastShift", () => {
   it("throws when the request fails", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500 }));
     await expect(getLastShift(4, "2026-12-18")).rejects.toThrow("500");
+  });
+});
+
+describe("fillSchedule", () => {
+  it("POSTs to /schedule/fill with the user's date", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ created: 3 }) });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await fillSchedule("2026-12-23");
+
+    expect(result).toEqual({ created: 3 });
+    expect(fetchMock.mock.calls[0][0]).toContain("/schedule/fill?today=2026-12-23");
+    expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+  });
+});
+
+describe("getWeeklySummary today", () => {
+  it("passes the user's date along when given", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await getWeeklySummary("2026-12-14", "2026-12-20", "2026-12-18");
+
+    expect(fetchMock.mock.calls[0][0]).toMatch(/end=2026-12-20&today=2026-12-18$/);
+  });
+});
+
+describe("payday entries", () => {
+  it("saves what you took home with PUT and clears it with DELETE", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await savePayday(2, "2026-12-31", { take_home: 1740 });
+    await clearPayday(2, "2026-12-31");
+
+    expect(fetchMock.mock.calls[0][0]).toContain("/paydays/2/2026-12-31");
+    expect(fetchMock.mock.calls[0][1].method).toBe("PUT");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ take_home: 1740 });
+    expect(fetchMock.mock.calls[1][1].method).toBe("DELETE");
   });
 });

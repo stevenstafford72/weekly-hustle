@@ -47,6 +47,10 @@
   --event-ink: #1a1305;
   --event-ink-muted: rgba(26, 19, 5, 0.8);
 
+  /* Payday chips: green, so money day stands apart from shifts and events */
+  --payday-fill: #3fcf8e;
+  --payday-ink: #04150d;
+
   /* Time report slices (work uses --accent, the same purple as the ring) */
   --time-free: #4fd1a1;
   --time-sleep: #5c606b;
@@ -96,6 +100,9 @@
   --event-fill: #f2a93b;
   --event-ink: #1a1305;
   --event-ink-muted: rgba(26, 19, 5, 0.8);
+
+  --payday-fill: #167a4c;
+  --payday-ink: #ffffff;
 
   /* darker than dark mode so text and slices read on white */
   --time-free: #0b7a56;

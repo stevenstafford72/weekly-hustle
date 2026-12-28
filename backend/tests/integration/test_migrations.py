@@ -1,5 +1,6 @@
 """The migration files must upgrade an old jobs table without losing data."""
 
+from decimal import Decimal
 from pathlib import Path
 
 import psycopg
@@ -247,6 +248,8 @@ def make_pre_006_db(conn):
     expected = schema_check.snapshot(conn, conn.execute("SELECT current_schema() AS s").fetchone()["s"])
     conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_usual_hours_pair_check")
     conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_usual_hours_differ_check")
+    # a later migration (010) put a check on usual_start; it can't exist before 006
+    conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_work_days_need_hours_check")
     conn.execute("ALTER TABLE jobs DROP COLUMN usual_start")
     conn.execute("ALTER TABLE jobs DROP COLUMN usual_end")
     return expected
@@ -258,6 +261,11 @@ def test_migration_006_matches_schema_sql_and_is_rerunnable(scratch_schema):
 
     for _ in range(2):
         conn.execute(MIGRATION_006.read_text())
+    # migration 010 comes after 006: it adds the check that needs the usual hours
+    conn.execute(
+        "ALTER TABLE jobs ADD CONSTRAINT jobs_work_days_need_hours_check "
+        "CHECK (cardinality(work_days) = 0 OR usual_start IS NOT NULL)"
+    )
 
     assert schema_check.diff(expected, schema_check.snapshot(conn, scratch_schema.name)) == []
 
@@ -424,3 +432,199 @@ def test_schema_sql_requires_an_owner(scratch_schema):
 
     with pytest.raises(psycopg.errors.NotNullViolation):
         conn.execute("INSERT INTO events (title, event_date, start_time, planned_minutes) VALUES ('X', '2026-12-15', '18:00', 60)")
+
+
+# --- 009: salary_amount and job_type_detail -------------------------------------
+
+MIGRATION_009 = BACKEND / "migrations" / "009_jobs_salary_amount_and_job_type_detail.sql"
+
+
+def make_pre_009_db(conn, name):
+    """schema.sql without the two 009 columns. Returns the schema.sql snapshot."""
+    load_schema(conn)
+    expected = schema_check.snapshot(conn, name)
+    conn.execute("ALTER TABLE jobs DROP COLUMN salary_amount")
+    conn.execute("ALTER TABLE jobs DROP COLUMN job_type_detail")
+    return expected
+
+
+def test_migration_009_matches_schema_sql_and_is_rerunnable(scratch_schema):
+    # Arrange
+    conn = scratch_schema.conn
+    expected = make_pre_009_db(conn, scratch_schema.name)
+
+    # Act: run it twice
+    conn.execute(MIGRATION_009.read_text())
+    conn.execute(MIGRATION_009.read_text())
+
+    # Assert
+    assert schema_check.diff(expected, schema_check.snapshot(conn, scratch_schema.name)) == []
+
+
+def test_migration_009_moves_a_salary_into_its_own_column_and_leaves_other_jobs(scratch_schema):
+    # Arrange: salary jobs used to keep their yearly amount in hourly_rate
+    conn = scratch_schema.conn
+    make_pre_009_db(conn, scratch_schema.name)
+    conn.execute(
+        "INSERT INTO jobs (name, pay_type, hourly_rate) VALUES "
+        "('Momentum', 'salary', 60000), ('Sams Club', 'hourly', 18), ('Valet', 'per_gig', NULL), ('Empty salary', 'salary', NULL)"
+    )
+
+    # Act: twice, the second run must not move anything again
+    conn.execute(MIGRATION_009.read_text())
+    conn.execute(MIGRATION_009.read_text())
+
+    # Assert
+    rows = conn.execute("SELECT name, hourly_rate, salary_amount FROM jobs ORDER BY id").fetchall()
+    assert [(r["name"], r["hourly_rate"], r["salary_amount"]) for r in rows] == [
+        ("Momentum", None, Decimal("60000.00")),
+        ("Sams Club", Decimal("18.00"), None),
+        ("Valet", None, None),
+        ("Empty salary", None, None),
+    ]
+
+
+# --- 010: weekly schedule ---------------------------------------------------------
+
+MIGRATION_010 = BACKEND / "migrations" / "010_weekly_schedule.sql"
+
+
+def make_pre_010_db(conn, name):
+    """schema.sql without the 010 columns and constraints. Returns the schema.sql snapshot."""
+    load_schema(conn)
+    expected = schema_check.snapshot(conn, name)
+    conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_work_days_need_hours_check")
+    conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_work_days_check")
+    conn.execute("ALTER TABLE jobs DROP COLUMN work_days")
+    conn.execute("ALTER TABLE jobs DROP COLUMN schedule_filled_until")
+    conn.execute("ALTER TABLE shifts DROP COLUMN auto_generated")
+    return expected
+
+
+def test_migration_010_matches_schema_sql_and_is_rerunnable(scratch_schema):
+    conn = scratch_schema.conn
+    expected = make_pre_010_db(conn, scratch_schema.name)
+
+    conn.execute(MIGRATION_010.read_text())
+    conn.execute(MIGRATION_010.read_text())
+
+    assert schema_check.diff(expected, schema_check.snapshot(conn, scratch_schema.name)) == []
+
+
+def test_migration_010_keeps_existing_rows_with_no_schedule(scratch_schema):
+    conn = scratch_schema.conn
+    make_pre_010_db(conn, scratch_schema.name)
+    conn.execute("INSERT INTO jobs (name, pay_type) VALUES ('Valet', 'per_gig')")
+    conn.execute(
+        "INSERT INTO shifts (job_id, shift_date, planned_minutes) VALUES (1, '2026-12-23', 60)"
+    )
+
+    conn.execute(MIGRATION_010.read_text())
+
+    job = conn.execute("SELECT work_days, schedule_filled_until FROM jobs").fetchone()
+    shift = conn.execute("SELECT auto_generated FROM shifts").fetchone()
+    assert job["work_days"] == [] and job["schedule_filled_until"] is None
+    assert shift["auto_generated"] is False
+
+
+# --- 011: pay schedule --------------------------------------------------------------
+
+MIGRATION_011 = BACKEND / "migrations" / "011_pay_schedule.sql"
+
+
+def undo_012(conn):
+    """Take a schema.sql database back to how 011 left it (next_payday, no 012 additions)."""
+    conn.execute("DROP TABLE paydays")
+    for name in ("jobs_tips_paid_check", "jobs_check_needs_payday_check", "jobs_check_amounts_check",
+                 "jobs_last_payday_check", "jobs_pay_frequency_check"):
+        conn.execute(f"ALTER TABLE jobs DROP CONSTRAINT {name}")
+    for column in ("check_take_home", "check_gross", "tips_paid"):
+        conn.execute(f"ALTER TABLE jobs DROP COLUMN {column}")
+    conn.execute("ALTER TABLE jobs RENAME COLUMN last_payday TO next_payday")
+    conn.execute(
+        "ALTER TABLE jobs ADD CONSTRAINT jobs_pay_frequency_check "
+        "CHECK (pay_frequency IN ('weekly', 'biweekly', 'semimonthly', 'monthly'))"
+    )
+    conn.execute(
+        "ALTER TABLE jobs ADD CONSTRAINT jobs_payday_pair_check "
+        "CHECK ((pay_frequency IS NULL) = (next_payday IS NULL))"
+    )
+
+
+def make_pre_011_db(conn, name):
+    """schema.sql without 011 and 012. Returns the schema.sql snapshot."""
+    load_schema(conn)
+    expected = schema_check.snapshot(conn, name)
+    undo_012(conn)
+    conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_payday_pair_check")
+    conn.execute("ALTER TABLE jobs DROP CONSTRAINT jobs_pay_frequency_check")
+    conn.execute("ALTER TABLE jobs DROP COLUMN pay_frequency")
+    conn.execute("ALTER TABLE jobs DROP COLUMN next_payday")
+    return expected
+
+
+def test_migration_011_then_012_match_schema_sql_and_are_rerunnable(scratch_schema):
+    conn = scratch_schema.conn
+    expected = make_pre_011_db(conn, scratch_schema.name)
+
+    for _ in range(2):
+        conn.execute(MIGRATION_011.read_text())
+    for _ in range(2):
+        conn.execute(MIGRATION_012.read_text())
+
+    assert schema_check.diff(expected, schema_check.snapshot(conn, scratch_schema.name)) == []
+
+
+def test_migration_011_keeps_existing_jobs_without_a_pay_schedule(scratch_schema):
+    conn = scratch_schema.conn
+    make_pre_011_db(conn, scratch_schema.name)
+    conn.execute("INSERT INTO jobs (name, pay_type) VALUES ('Valet', 'per_gig')")
+
+    conn.execute(MIGRATION_011.read_text())
+
+    job = conn.execute("SELECT pay_frequency, next_payday FROM jobs").fetchone()
+    assert job["pay_frequency"] is None and job["next_payday"] is None
+
+
+# --- 012: how a job pays, last payday, take-home, paydays ----------------------------
+
+MIGRATION_012 = BACKEND / "migrations" / "012_pay_how_and_paydays.sql"
+
+
+def make_pre_012_db(conn, name):
+    """schema.sql as 011 left it. Returns the schema.sql snapshot."""
+    load_schema(conn)
+    expected = schema_check.snapshot(conn, name)
+    undo_012(conn)
+    return expected
+
+
+def test_migration_012_matches_schema_sql_and_is_rerunnable(scratch_schema):
+    conn = scratch_schema.conn
+    expected = make_pre_012_db(conn, scratch_schema.name)
+
+    conn.execute(MIGRATION_012.read_text())
+    conn.execute(MIGRATION_012.read_text())
+
+    assert schema_check.diff(expected, schema_check.snapshot(conn, scratch_schema.name)) == []
+
+
+def test_migration_012_keeps_the_saved_payday_and_maps_tips(scratch_schema):
+    conn = scratch_schema.conn
+    make_pre_012_db(conn, scratch_schema.name)
+    conn.execute(
+        "INSERT INTO jobs (name, pay_type, gets_tips, pay_frequency, next_payday) VALUES "
+        "('Sams Club', 'hourly', FALSE, 'biweekly', '2026-12-31'), ('Valet', 'per_gig', TRUE, NULL, NULL)"
+    )
+
+    conn.execute(MIGRATION_012.read_text())
+    conn.execute(MIGRATION_012.read_text())
+
+    rows = conn.execute(
+        "SELECT name, pay_frequency, last_payday, tips_paid, check_take_home FROM jobs ORDER BY id"
+    ).fetchall()
+    assert [(r["name"], r["pay_frequency"], str(r["last_payday"]) if r["last_payday"] else None, r["tips_paid"], r["check_take_home"])
+            for r in rows] == [
+        ("Sams Club", "biweekly", "2026-12-31", "none", None),
+        ("Valet", None, None, "cash", None),
+    ]

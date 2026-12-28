@@ -1,6 +1,6 @@
 import WeekBoard from "./WeekBoard";
 import { useState, useEffect, useMemo } from "react";
-import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, deleteShift, updateShift, updateEvent, createJob, deleteJob, updateJob } from "./api";
+import { getJobs, getShifts, getEvents, createEvent, deleteEvent, createShift, deleteShift, updateShift, updateEvent, createJob, deleteJob, updateJob, fillSchedule, getWeeklySummary, savePayday, clearPayday } from "./api";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Logo from "./Logo";
 import SettingsMenu from "./SettingsMenu";
@@ -30,11 +30,18 @@ function App({ email }) {
 
   const { start, end } = weekRange;
   const hours = useMemo(() => weekHours(shifts), [shifts]);
-  // Sample numbers until GET /weekly-summary exists (see #63, #64)
-  const summary = useMemo(
+  // Real money from GET /weekly-summary. "?sample=..." in the URL still previews
+  // the sample scenarios for design work.
+  const sampleMode = /[?&]sample=/.test(window.location.search);
+  const [realSummary, setRealSummary] = useState(null);
+  const [summaryStatus, setSummaryStatus] = useState("loading");
+  const [summaryTry, setSummaryTry] = useState(0);
+  const sample = useMemo(
     () => sampleSummary(start, { scenario: sampleScenario(window.location.search) }),
     [start]
   );
+  const summary = sampleMode ? sample : realSummary;
+  const reportStatus = sampleMode ? sampleStatus(window.location.search) : summaryStatus;
   function weekStart() {
     const newStart = new Date(start + "T00:00:00");
     newStart.setDate(newStart.getDate() - 7);
@@ -52,7 +59,11 @@ function App({ email }) {
 
     useEffect(() => {
       getJobs().then(setJobs);
-      getShifts(start, end)
+      // Weekly schedules make their shifts first, so this week already has them.
+      // A failed fill must never hide the board, so it is ignored.
+      fillSchedule(toDateString(new Date()))
+        .catch(() => {})
+        .then(() => getShifts(start, end))
         .then(setShifts)
         .finally(() => setLoadedStart(start));
       // Events load on their own, so a failure here can't hide the shifts
@@ -60,6 +71,40 @@ function App({ email }) {
         .then(setEvents)
         .catch(() => setEvents([]));
     }, [start, end]);
+
+  // The money follows the shifts: every time they change (load, add, edit, delete)
+  // or the week changes, ask the backend again.
+  useEffect(() => {
+    if (sampleMode) return undefined;
+    let current = true;
+    getWeeklySummary(start, end, toDateString(new Date()))
+      .then((result) => {
+        if (!current) return;
+        setRealSummary(result);
+        setSummaryStatus("ready");
+      })
+      .catch(() => {
+        if (current) setSummaryStatus("error");
+      });
+    return () => {
+      current = false;
+    };
+  }, [start, end, shifts, summaryTry, sampleMode]);
+
+  // What you took home on a payday: save it, then the summary is asked again
+  async function handleSavePayday(payday, body) {
+    await savePayday(payday.job_id, payday.date, body);
+    setSummaryTry((n) => n + 1);
+  }
+  async function handleClearPayday(payday) {
+    await clearPayday(payday.job_id, payday.date);
+    setSummaryTry((n) => n + 1);
+  }
+
+  function retrySummary() {
+    setSummaryStatus("loading");
+    setSummaryTry((n) => n + 1);
+  }
 
   async function handleCreateShift(shift) {
     const saved = await createShift(shift);
@@ -91,7 +136,7 @@ function App({ email }) {
   }
   // A card's pop-up saved new hours. A shift changes only its times (pay, tips
   // and status stay as they are); an event is sent whole, as PUT /events wants.
-  async function handleEditItem(kind, item, startMin, length) {
+  async function handleEditItem(kind, item, startMin, length, money) {
     if (kind === "event") {
       await updateEvent(item.id, {
         title: item.title,
@@ -107,20 +152,28 @@ function App({ email }) {
         start_time: toHHMM(startMin),
         end_time: toHHMM(startMin + length),
         planned_minutes: length,
+        ...money, // what I made, tips and status, when the pop-up had them
       });
       setShifts(await getShifts(start, end));
     }
+  }
+  // A new or changed weekly schedule: create its shifts, then show them
+  async function refreshScheduledShifts() {
+    await fillSchedule(toDateString(new Date())).catch(() => {});
+    setShifts(await getShifts(start, end));
   }
   async function handleCreateJobs(job) {
     const saved = await createJob(job);
     const updated = await getJobs();
     setJobs(updated);
+    await refreshScheduledShifts();
     return saved;
   }
   async function handleUpdateJobs(id, job){
     await updateJob(id, job);
     const updated = await getJobs();
     setJobs(updated);
+    await refreshScheduledShifts();
   }
   async function handleDeleteJobs(id) {
     await deleteJob(id);
@@ -164,6 +217,9 @@ function App({ email }) {
         onDeleteEvent={handleDeleteEvent}
         onCreateJob={handleCreateJobs}
         onEditItem={handleEditItem}
+        paydays={summary?.paydays ?? []}
+        onSavePayday={handleSavePayday}
+        onClearPayday={handleClearPayday}
       />
       {showManageHustles && (
         <ManageHustlesPortal
@@ -177,9 +233,9 @@ function App({ email }) {
       <div className="reports">
         <EarningsReport
           summary={summary}
-          status={sampleStatus(window.location.search)}
-          onRetry={() => window.location.assign(window.location.pathname)}
-          isSample
+          status={reportStatus}
+          onRetry={() => (sampleMode ? window.location.assign(window.location.pathname) : retrySummary())}
+          isSample={sampleMode}
         />
         <div className="reports-divider" />
         <TimeReport hours={hours} loading={loadedStart !== start} />

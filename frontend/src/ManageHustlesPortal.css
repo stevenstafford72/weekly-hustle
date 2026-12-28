@@ -295,6 +295,47 @@
   margin-top: 8px;
 }
 
+.hm-usual > .shift-label,
+.hm-days {
+  grid-column: 1 / -1;
+}
+
+.hm-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.hm-day {
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hm-day.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.hm-day:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .hm-day:not(.is-on):hover {
+    border-color: var(--border-hover);
+  }
+}
+
 .hm-usual-field {
   display: flex;
   flex-direction: column;
@@ -378,4 +419,8 @@
 .hm-delete-btn:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--danger-border);
+}
+
+.hm-usual-field.hm-wide {
+  grid-column: 1 / -1;
 }

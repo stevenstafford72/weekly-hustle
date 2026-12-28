@@ -1,4 +1,4 @@
-// A salary job's usual hours (jobs.usual_start / usual_end, "HH:MM:SS" from the
+// A job's usual hours (jobs.usual_start / usual_end, "HH:MM:SS" from the
 // API). One tap on the job in the day-lane pop-up adds a shift with them.
 // Unit-tested in usualHours.test.js.
 
@@ -20,10 +20,10 @@ export function usualHours(job) {
   return { startMin, length: (endMin - startMin + DAY) % DAY };
 }
 
-// The hours one tap adds for this job: only a salary job that has usual hours.
-// Any other job (or a salary job without them) goes through the hours step.
+// The hours one tap adds for this job: any job that has usual hours. A job
+// without them goes through the hours step.
 export function oneTapHours(job) {
-  return job?.pay_type === "salary" ? usualHours(job) : null;
+  return usualHours(job);
 }
 
 // "" when the form's two pickers are fine (both set, both empty), else a message.

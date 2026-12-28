@@ -99,3 +99,40 @@ describe("EarningsReport", () => {
     expect(html).toContain(">Retry</button>");
   });
 });
+
+describe("EarningsReport paydays", () => {
+  const withPaydays = (paydays) => ({
+    ...sampleSummary("2026-12-14", { today }),
+    paydays,
+  });
+
+  it("lists each payday with its job and an estimate", () => {
+    const summary = withPaydays([
+      { job_id: 1, job_name: "Sams Club", color: null, date: "2026-12-31", estimate_cents: 84000 },
+    ]);
+
+    const html = renderToStaticMarkup(<EarningsReport summary={summary} />);
+
+    expect(html).toContain("Payday this week");
+    expect(html).toContain("Thu, Dec 31");
+    expect(html).toContain("Sams Club");
+    expect(html).toContain("about $840");
+  });
+
+  it("shows nothing when no payday falls in the week", () => {
+    const html = renderToStaticMarkup(<EarningsReport summary={withPaydays([])} />);
+
+    expect(html).not.toContain("Payday");
+  });
+
+  it("shows what was entered, with a check mark, once a payday is received", () => {
+    const summary = withPaydays([
+      { job_id: 1, job_name: "Momentum", color: null, date: "2026-12-31", estimate_cents: 174000, take_home_cents: 180000, received: true },
+    ]);
+
+    const html = renderToStaticMarkup(<EarningsReport summary={summary} />);
+
+    expect(html).toContain("$1,800 ✓");
+    expect(html).not.toContain("about");
+  });
+});

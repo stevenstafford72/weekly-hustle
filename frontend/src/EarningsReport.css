@@ -226,3 +226,9 @@
     border-top: 1px solid var(--border);
   }
 }
+
+.er-paydays {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

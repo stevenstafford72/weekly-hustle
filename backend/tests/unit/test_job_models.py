@@ -181,3 +181,108 @@ def test_job_create_rejects_equal_usual_times(job_payload):
         JobCreate(**job_payload)
 
     assert "must be different" in str(exc_info.value)
+
+
+# --- salary amount and "what is Other" ------------------------------------------
+
+
+def test_salary_job_keeps_its_yearly_amount_and_drops_an_hourly_rate(job_payload):
+    job = JobCreate(**{**job_payload, "pay_type": "salary", "salary_amount": "60000", "hourly_rate": "30"})
+
+    assert job.salary_amount == Decimal("60000")
+    assert job.hourly_rate is None
+
+
+@pytest.mark.parametrize("pay_type", ["hourly", "per_gig"])
+def test_other_pay_types_keep_their_rate_and_drop_a_salary_amount(job_payload, pay_type):
+    job = JobCreate(**{**job_payload, "pay_type": pay_type, "hourly_rate": "18", "salary_amount": "60000"})
+
+    assert job.hourly_rate == Decimal("18")
+    assert job.salary_amount is None
+
+
+def test_salary_amount_cannot_be_negative(job_payload):
+    with pytest.raises(ValidationError) as exc_info:
+        JobCreate(**{**job_payload, "pay_type": "salary", "salary_amount": "-1"})
+
+    assert exc_info.value.errors()[0]["loc"] == ("salary_amount",)
+
+
+def test_job_type_detail_is_trimmed_and_blank_means_none(job_payload):
+    assert JobCreate(**{**job_payload, "job_type_detail": "  Dog walking  "}).job_type_detail == "Dog walking"
+    assert JobCreate(**{**job_payload, "job_type_detail": "   "}).job_type_detail is None
+    assert JobCreate(**job_payload).job_type_detail is None
+
+
+def test_job_type_detail_has_a_length_limit(job_payload):
+    with pytest.raises(ValidationError):
+        JobCreate(**{**job_payload, "job_type_detail": "x" * 61})
+
+
+def test_work_days_default_empty_and_are_sorted_without_duplicates(job_payload):
+    assert JobCreate(**job_payload).work_days == []
+
+    job_payload.update(work_days=[4, 0, 4, 2], usual_start="08:00", usual_end="16:00")
+
+    assert JobCreate(**job_payload).work_days == [0, 2, 4]
+
+
+@pytest.mark.parametrize("bad", [[7], [-1]])
+def test_work_days_must_be_monday_to_sunday(job_payload, bad):
+    job_payload.update(work_days=bad, usual_start="08:00", usual_end="16:00")
+
+    with pytest.raises(ValidationError):
+        JobCreate(**job_payload)
+
+
+def test_work_days_need_usual_hours(job_payload):
+    job_payload["work_days"] = [0]
+
+    with pytest.raises(ValidationError):
+        JobCreate(**job_payload)
+
+
+def test_a_pay_schedule_needs_a_last_payday_and_the_amounts_follow_it(job_payload):
+    job_payload.update(pay_frequency="biweekly", last_payday="2026-12-17", check_take_home="1740", check_gross="2308")
+    job = JobCreate(**job_payload)
+
+    assert (job.pay_frequency, str(job.last_payday), job.check_take_home) == ("biweekly", "2026-12-17", Decimal("1740"))
+
+    del job_payload["last_payday"]
+    with pytest.raises(ValidationError):
+        JobCreate(**job_payload)
+
+
+def test_paid_out_each_shift_has_no_last_payday(job_payload):
+    job_payload.update(pay_frequency="per_shift")
+    assert JobCreate(**job_payload).pay_frequency == "per_shift"
+
+    job_payload["last_payday"] = "2026-12-17"
+    with pytest.raises(ValidationError):
+        JobCreate(**job_payload)
+
+
+def test_take_home_amounts_are_dropped_without_a_last_payday(job_payload):
+    job_payload.update(pay_frequency="per_shift", check_take_home="100", check_gross="120")
+
+    job = JobCreate(**job_payload)
+
+    assert job.check_take_home is None and job.check_gross is None
+
+
+def test_pay_frequency_must_be_a_known_one(job_payload):
+    job_payload.update(pay_frequency="daily", last_payday="2026-12-17")
+
+    with pytest.raises(ValidationError):
+        JobCreate(**job_payload)
+
+
+def test_tips_paid_and_gets_tips_stay_in_step(job_payload):
+    assert (JobCreate(**job_payload).tips_paid, JobCreate(**job_payload).gets_tips) == ("none", False)
+
+    job_payload["tips_paid"] = "check"
+    assert JobCreate(**job_payload).gets_tips is True
+
+    # an older client that only knows gets_tips means cash tips
+    legacy = {k: v for k, v in job_payload.items() if k != "tips_paid"} | {"gets_tips": True}
+    assert JobCreate(**legacy).tips_paid == "cash"

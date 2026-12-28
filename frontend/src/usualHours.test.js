@@ -64,16 +64,14 @@ describe("usualHoursPayload", () => {
 describe("oneTapHours", () => {
   const hours = { usual_start: "08:00:00", usual_end: "16:00:00" };
 
-  it("gives a salary job's usual hours", () => {
+  it("gives a job's usual hours, whatever its pay type", () => {
     expect(oneTapHours({ pay_type: "salary", ...hours })).toEqual({ startMin: 480, length: 480 });
+    expect(oneTapHours({ pay_type: "hourly", ...hours })).toEqual({ startMin: 480, length: 480 });
+    expect(oneTapHours({ pay_type: "per_gig", ...hours })).toEqual({ startMin: 480, length: 480 });
   });
 
-  it("is null for a salary job without usual hours, so it shows the hours step", () => {
+  it("is null for a job without usual hours, so it shows the hours step", () => {
     expect(oneTapHours({ pay_type: "salary" })).toBeNull();
-  });
-
-  it("is null for hourly and per-gig jobs, even if they somehow hold hours", () => {
-    expect(oneTapHours({ pay_type: "hourly", ...hours })).toBeNull();
-    expect(oneTapHours({ pay_type: "per_gig", ...hours })).toBeNull();
+    expect(oneTapHours({ pay_type: "hourly" })).toBeNull();
   });
 });
