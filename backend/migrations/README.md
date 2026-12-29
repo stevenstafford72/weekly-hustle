@@ -29,6 +29,8 @@ There is no migration tool. Schema changes are SQL files applied **by hand** in 
 
 Run it after every migration and before a release.
 
+**Automatic dev check (GitHub Actions, `.github/workflows/schema-drift.yml`):** runs the dev check on pushes that touch `schema.sql` or `migrations/`, every night, and on demand (Actions tab, "Run workflow"). It needs the repo secret `DEV_DATABASE_URL` (the dev connection string, Supabase *pooler* address). Expect it to go red when you push a new migration before applying it to dev: that is the reminder to apply it. Prod is not checked automatically (#118).
+
 ## Log
 
 | # | File | What it does | Dev applied | Prod applied | Issue |

@@ -29,7 +29,7 @@ Tests (from `backend/`, pytest config in `pytest.ini`):
   - The tables are rebuilt from `schema.sql` once per run and emptied before every test.
 - Markers are applied by folder in `tests/conftest.py`. That file also forces a fake `DATABASE_URL`, so tests can never reach Supabase; integration tests reach the test DB only through `TEST_DATABASE_URL`.
 - `/shifts` and `/weekly-shifts` have no integration tests yet (Phase 3).
-- CI (`.github/workflows/playwright.yml`) runs `backend-tests` (pytest unit, then integration on a Postgres 17 service), `frontend-tests` (lint, Vitest, build), then `playwright` last (`needs:` both). New test files in the existing folders run automatically; a new kind of test (new tool or folder) must also be added to the workflow. The Bruno collection in `backend/api-tests` is not in CI yet (ticket to follow).
+- CI (`.github/workflows/playwright.yml`) runs `backend-tests` (pytest unit, then integration on a Postgres 17 service), `frontend-tests` (lint, Vitest, build), then `playwright` last (`needs:` both). New test files in the existing folders run automatically; a new kind of test (new tool or folder) must also be added to the workflow. The Bruno collection in `backend/api-tests` is not in CI yet (ticket to follow). `schema-drift.yml` runs the dev drift check on schema changes, nightly and on demand (needs the `DEV_DATABASE_URL` repo secret; prod is deliberately not checked, #118).
 
 ## Architecture
 
