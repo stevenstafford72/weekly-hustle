@@ -1,0 +1,7 @@
+info:
+  name: Auth Checks
+  type: folder
+  seq: 1
+
+request:
+  auth: inherit

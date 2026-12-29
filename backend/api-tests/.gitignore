@@ -1,0 +1,11 @@
+# Secrets
+.env*
+
+# Dependencies
+node_modules
+
+# OS files
+.DS_Store
+Thumbs.db
+# Local Bruno environment: dev project URL/key and the test user (repo is public)
+environments/local.yml

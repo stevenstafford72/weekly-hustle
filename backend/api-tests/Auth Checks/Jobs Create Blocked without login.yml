@@ -1,0 +1,71 @@
+info:
+  name: Jobs Create Blocked without login
+  type: http
+  seq: 2
+
+http:
+  method: post
+  url: http://127.0.0.1:8000/jobs
+  headers:
+    - name: accept
+      value: "*/*"
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: "{\r
+
+      \  \"name\": \"string\",\r
+
+      \  \"job_type\": \"other\",\r
+
+      \  \"pay_type\": \"salary\",\r
+
+      \  \"hourly_rate\": 0,\r
+
+      \  \"salary_amount\": 0,\r
+
+      \  \"job_type_detail\": \"string\",\r
+
+      \  \"gets_tips\": false,\r
+
+      \  \"color\": \"string\",\r
+
+      \  \"notes\": \"\",\r
+
+      \  \"usual_start\": \"05:22:50.742Z\",\r
+
+      \  \"usual_end\": \"05:22:50.742Z\",\r
+
+      \  \"work_days\": [\r
+
+      \    0\r
+
+      \  ],\r
+
+      \  \"pay_frequency\": \"per_shift\",\r
+
+      \  \"last_payday\": \"2026-12-29\",\r
+
+      \  \"check_take_home\": 0,\r
+
+      \  \"check_gross\": 0,\r
+
+      \  \"tips_paid\": \"none\"\r
+
+      }"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"
+      description: Return 401 without login
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -1,0 +1,26 @@
+info:
+  name: Paydays Clear Blocked without login
+  type: http
+  seq: 15
+
+http:
+  method: delete
+  url: "{{app_URL}}paydays/1/2026-12-29"
+  headers:
+    - name: accept
+      value: "*/*"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"
+      description: Return 401 without login
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

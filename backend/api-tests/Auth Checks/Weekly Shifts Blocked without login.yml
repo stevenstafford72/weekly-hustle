@@ -1,0 +1,26 @@
+info:
+  name: Weekly Shifts Blocked without login
+  type: http
+  seq: 13
+
+http:
+  method: get
+  url: "{{app_URL}}weekly-shifts?start=2026-12-28&end=2027-01-03"
+  headers:
+    - name: accept
+      value: "*/*"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"
+      description: Return 401 without login
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

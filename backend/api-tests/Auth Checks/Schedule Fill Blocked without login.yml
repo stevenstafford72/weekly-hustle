@@ -1,0 +1,26 @@
+info:
+  name: Schedule Fill Blocked without login
+  type: http
+  seq: 11
+
+http:
+  method: post
+  url: "{{app_URL}}schedule/fill"
+  headers:
+    - name: accept
+      value: "*/*"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"
+      description: Return 401 without login
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

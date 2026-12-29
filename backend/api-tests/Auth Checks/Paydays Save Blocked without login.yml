@@ -1,0 +1,35 @@
+info:
+  name: Paydays Save Blocked without login
+  type: http
+  seq: 14
+
+http:
+  method: put
+  url: "{{app_URL}}paydays/1/2026-12-29"
+  headers:
+    - name: accept
+      value: "*/*"
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "take_home": 0,
+        "gross": 0
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"
+      description: Return 401 without login
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
