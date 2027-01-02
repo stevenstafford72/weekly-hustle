@@ -1,0 +1,30 @@
+info:
+  name: Server Speed
+  type: http
+  seq: 2
+
+http:
+  method: get
+  url: "{{app_URL}}"
+  headers:
+    - name: accept
+      value: "*/*"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+      description: Server is running
+    - expression: res.responseTime
+      operator: lt
+      value: "1000"
+      description: Responds in under 1000 ms
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -63,6 +63,7 @@ def week_summary(start: date, end: date, jobs: list[dict], shifts: list[dict], t
             "shifts": 0,
         }
 
+    per_job = {}  # what each hustle job adds to the week
     for shift in shifts:
         job = by_id.get(shift["job_id"])
         if job is None or shift["status"] == "cancelled" or not start <= shift["shift_date"] <= end:
@@ -76,6 +77,24 @@ def week_summary(start: date, end: date, jobs: list[dict], shifts: list[dict], t
         bucket["shifts"] += 1
         if is_made(shift, today):
             bucket["made_cents"] += cents
+        if bucket is hustle:
+            line = per_job.setdefault(
+                job["id"],
+                {
+                    "job_id": job["id"],
+                    "job_name": job.get("name"),
+                    "amount_cents": 0,
+                    "tips_cents": 0,
+                    "tips_made_cents": 0,
+                    "tips_on_check": job.get("tips_paid") == "check",
+                },
+            )
+            tips = to_cents(Decimal(shift.get("tips") or 0))
+            # the amount is the pay alone; cash tips are in `cents` too
+            line["amount_cents"] += cents - (tips if job.get("tips_paid") == "cash" else 0)
+            line["tips_cents"] += tips
+            if is_made(shift, today):
+                line["tips_made_cents"] += tips
 
     parts = [hustle] + ([salary] if salary else [])
     return {
@@ -83,6 +102,7 @@ def week_summary(start: date, end: date, jobs: list[dict], shifts: list[dict], t
         "end": end.isoformat(),
         "hustle": hustle,
         "salary": salary,
+        "breakdown": sorted(per_job.values(), key=lambda j: (-j["amount_cents"], j["job_id"])),
         "total": {
             "planned_cents": sum(p["planned_cents"] for p in parts),
             "made_cents": sum(p["made_cents"] for p in parts),

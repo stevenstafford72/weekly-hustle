@@ -1,0 +1,40 @@
+info:
+  name: Login Test User
+  type: http
+  seq: 1
+
+http:
+  method: post
+  url: "{{supabase_URL}}/auth/v1/token?grant_type=password"
+  headers:
+    - name: apikey
+      value: "{{supabase_key}}"
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{test_email}}",
+        "password": "{{test_password}}"
+      }
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.status === 200) {
+          bru.setVar("token", res.body.access_token);
+        }
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+      description: Test user signed in and the token was saved to the token variable
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -9,6 +9,7 @@
 //   hustle: { planned_cents, made_cents, shifts }, // hourly and per-gig jobs
 //   salary: null | { workday_cents, planned_cents, made_cents, shifts },
 //   total:  { planned_cents, made_cents },
+//   breakdown: [{ job_id, job_name, amount_cents, tips_cents, tips_made_cents, tips_on_check }],
 // }
 
 import { getWeekRange } from "./week";
@@ -40,18 +41,23 @@ export function ringFraction(madeCents, plannedCents) {
   return Math.min(1, Math.max(0, madeCents / plannedCents));
 }
 
-// Which parts of the report to draw.
-// - no salary job: the salary section is hidden
-// - only a salary job (no hustle shifts): the ring is hidden
-// - no hustle shifts at all: the ring shows empty with a hint
-export function visibleSections(summary) {
-  const hasSalary = Boolean(summary.salary);
-  const hasHustle = summary.hustle.shifts > 0;
-  return {
-    ring: hasHustle || !hasSalary,
-    salary: hasSalary,
-    hustleEmpty: !hasHustle && !hasSalary,
-  };
+// Splits the sample hustle money over two example jobs
+function sampleBreakdown({ planned_cents }) {
+  if (!planned_cents) return [];
+  const first = Math.round(planned_cents * 0.6);
+  return [
+    { job_id: 1, job_name: "Sample Cafe", amount_cents: first - 2000, tips_cents: 2000, tips_made_cents: 2000, tips_on_check: false },
+    { job_id: 2, job_name: "Sample Courier", amount_cents: planned_cents - first, tips_cents: 0, tips_made_cents: 0, tips_on_check: false },
+  ];
+}
+
+// Cash tips already inside the made money: the ring's tips piece. Tips on a
+// paycheck are not in the ring's total, so they can't be a piece of it.
+export function madeTipCents(breakdown, madeCents) {
+  const tips = (breakdown ?? [])
+    .filter((job) => !job.tips_on_check)
+    .reduce((sum, job) => sum + (job.tips_made_cents ?? 0), 0);
+  return Math.min(tips, madeCents);
 }
 
 function withTotal(start, end, hustle, salary) {
@@ -60,6 +66,7 @@ function withTotal(start, end, hustle, salary) {
     end,
     hustle,
     salary,
+    breakdown: sampleBreakdown(hustle),
     total: {
       planned_cents: hustle.planned_cents + (salary?.planned_cents ?? 0),
       made_cents: hustle.made_cents + (salary?.made_cents ?? 0),

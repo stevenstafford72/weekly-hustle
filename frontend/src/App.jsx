@@ -11,7 +11,9 @@ import { toHHMM } from "./timePicker";
 import EarningsReport from "./EarningsReport";
 import TimeReport from "./TimeReport";
 import WeekRange from "./WeekRange";
-import { weekHours } from "./time";
+import MonthView from "./MonthView";
+import { addMonths, monthForWeek, monthLabel, monthStartOf } from "./month";
+import { clampSleep, loadSleep, saveSleep, timeSplit } from "./time";
 import { sampleScenario, sampleStatus, sampleSummary } from "./earnings";
 
 import "./App.css";
@@ -20,16 +22,31 @@ import "./App.css";
 function App({ email }) {
   const [shifts, setShifts] = useState([]);
   const [jobs, setJobs] = useState([]);
-  // Blocked time for the shown week. Only the board uses it: the reports
-  // get shifts only, so events never change money or work hours.
+  // Blocked time for the shown week. The board and the time report use it;
+  // events never change money or work hours.
   const [events, setEvents] = useState([]);
   const [showManageHustles, setShowManageHustles] = useState(false);
   const [weekRange, setWeekRange] = useState(getWeekRange());
   // start date of the week whose shifts are in `shifts`; differs while loading
   const [loadedStart, setLoadedStart] = useState(null);
+  const [view, setView] = useState("week"); // which tab is open: "week" | "month"
+  const [monthStart, setMonthStart] = useState(() => monthStartOf());
+  // the day "Open week" was pressed on, so a phone shows that day
+  const [openedDay, setOpenedDay] = useState(null);
+  const isMonth = view === "month";
 
   const { start, end } = weekRange;
-  const hours = useMemo(() => weekHours(shifts), [shifts]);
+  const [sleepPerNight, setSleepPerNight] = useState(() => loadSleep());
+  const hours = useMemo(
+    // events of the week just left stay in state until the new ones load
+    () => timeSplit(shifts, events.filter((e) => e.event_date >= start && e.event_date <= end), { sleepPerNight }),
+    [shifts, events, start, end, sleepPerNight]
+  );
+  function handleSleepChange(value) {
+    const next = clampSleep(value);
+    setSleepPerNight(next);
+    saveSleep(next);
+  }
   // Real money from GET /weekly-summary. "?sample=..." in the URL still previews
   // the sample scenarios for design work.
   const sampleMode = /[?&]sample=/.test(window.location.search);
@@ -56,6 +73,22 @@ function App({ email }) {
     newEnd.setDate(newEnd.getDate() + 6);
     setWeekRange({ start: toDateString(newStart), end: toDateString(newEnd) });
   }
+
+  function showWeek() {
+    setOpenedDay(null);
+    setView("week");
+  }
+  function showMonth() {
+    if (!isMonth) setMonthStart(monthForWeek(start));
+    setView("month");
+  }
+  function openWeekOf(date) {
+    setWeekRange(getWeekRange(new Date(date + "T00:00:00")));
+    setOpenedDay(date);
+    setView("week");
+  }
+  const previous = () => (isMonth ? setMonthStart((m) => addMonths(m, -1)) : weekStart());
+  const next = () => (isMonth ? setMonthStart((m) => addMonths(m, 1)) : weekEnd());
 
     useEffect(() => {
       getJobs().then(setJobs);
@@ -184,43 +217,73 @@ function App({ email }) {
   }
 
     return (
-    <div className="app">
+    <div className={`app${isMonth ? " app--month" : ""}`}>
       <header className="app-header">
         <div className="header-left">
           <Logo className="app-logo" />
           <div className="title-group">
-            <h1 className="app-title">Weekly Hustle</h1>
-            <h2 className="week-range-mobile"><WeekRange start={start} end={end} /></h2>
+            <h1 className="app-title">{isMonth ? "Monthly Hustle" : "Weekly Hustle"}</h1>
+            <h2 className="week-range-mobile">{isMonth ? monthLabel(monthStart, true) : <WeekRange start={start} end={end} />}</h2>
           </div>
           <nav className="app-tabs" aria-label="Main">
-            <button className="app-tab app-tab-active" aria-current="page">Week</button>
+            <button type="button" className={`app-tab${isMonth ? "" : " app-tab-active"}`} aria-current={isMonth ? undefined : "page"} onClick={showWeek}>Week</button>
+            <button type="button" className={`app-tab${isMonth ? " app-tab-active" : ""}`} aria-current={isMonth ? "page" : undefined} onClick={showMonth}>Month</button>
           </nav>
         </div>
         <div className="header-right">
           <div className="week-navigation">
-            <button className="week-navigation-button" aria-label="Previous week" onClick={weekStart}><ArrowLeft /></button>
-            <h2 className="week-range-desktop"><WeekRange start={start} end={end} /></h2>
-            <button className="week-navigation-button" aria-label="Next week" onClick={weekEnd}><ArrowRight /></button>
+            <button className="week-navigation-button" aria-label={`Previous ${view}`} onClick={previous}><ArrowLeft /></button>
+            <h2 className="week-range-desktop">{isMonth ? monthLabel(monthStart) : <WeekRange start={start} end={end} />}</h2>
+            <button className="week-navigation-button" aria-label={`Next ${view}`} onClick={next}><ArrowRight /></button>
           </div>
           <SettingsMenu email={email} onManageHustles={() => setShowManageHustles(true)} onSignOut={signOut} />
         </div>
       </header>
 
-      <WeekBoard
-        weekOf={new Date(weekRange.start + "T00:00:00")}
-        shifts={shifts}
-        events={events}
-        jobs={jobs}
-        onCreateShift={handleCreateShift}
-        onDeleteShift={handleDeleteShift}
-        onCreateEvent={handleCreateEvent}
-        onDeleteEvent={handleDeleteEvent}
-        onCreateJob={handleCreateJobs}
-        onEditItem={handleEditItem}
-        paydays={summary?.paydays ?? []}
-        onSavePayday={handleSavePayday}
-        onClearPayday={handleClearPayday}
-      />
+      {isMonth ? (
+        <MonthView
+          monthStart={monthStart}
+          jobs={jobs}
+          refreshKey={shifts}
+          sleepPerNight={sleepPerNight}
+          onSleepChange={handleSleepChange}
+          onOpenWeek={openWeekOf}
+        />
+      ) : (
+        <>
+          <WeekBoard
+            initialDay={openedDay}
+            weekOf={new Date(weekRange.start + "T00:00:00")}
+            shifts={shifts}
+            events={events}
+            jobs={jobs}
+            onCreateShift={handleCreateShift}
+            onDeleteShift={handleDeleteShift}
+            onCreateEvent={handleCreateEvent}
+            onDeleteEvent={handleDeleteEvent}
+            onCreateJob={handleCreateJobs}
+            onEditItem={handleEditItem}
+            paydays={summary?.paydays ?? []}
+            onSavePayday={handleSavePayday}
+            onClearPayday={handleClearPayday}
+          />
+          <div className="reports">
+            <EarningsReport
+              summary={summary}
+              status={reportStatus}
+              onRetry={() => (sampleMode ? window.location.assign(window.location.pathname) : retrySummary())}
+              isSample={sampleMode}
+            />
+            <TimeReport
+              hours={hours}
+              sleepPerNight={sleepPerNight}
+              onSleepChange={handleSleepChange}
+              periodStart={start}
+              loading={loadedStart !== start}
+            />
+          </div>
+        </>
+      )}
       {showManageHustles && (
         <ManageHustlesPortal
           jobs={jobs}
@@ -230,16 +293,6 @@ function App({ email }) {
           onClose={() => setShowManageHustles(false)}
         />
       )}
-      <div className="reports">
-        <EarningsReport
-          summary={summary}
-          status={reportStatus}
-          onRetry={() => (sampleMode ? window.location.assign(window.location.pathname) : retrySummary())}
-          isSample={sampleMode}
-        />
-        <div className="reports-divider" />
-        <TimeReport hours={hours} loading={loadedStart !== start} />
-      </div>
     </div>
   );
 }

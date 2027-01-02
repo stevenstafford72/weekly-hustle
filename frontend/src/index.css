@@ -53,6 +53,7 @@
 
   /* Time report slices (work uses --accent, the same purple as the ring) */
   --time-free: #4fd1a1;
+  --tips: #ff7ab8; /* tips, on the earnings ring and in its pop-up */
   --time-sleep: #5c606b;
   --time-warn: #f5a524;
 
@@ -106,6 +107,7 @@
 
   /* darker than dark mode so text and slices read on white */
   --time-free: #0b7a56;
+  --tips: #b8246e;
   --time-sleep: #8a909c;
   --time-warn: #b45309;
 

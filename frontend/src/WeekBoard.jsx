@@ -46,6 +46,7 @@ export default function WeekBoard({
   onEditItem, // (kind, item, startMin, length, money) => promise
   onSavePayday, // (payday, { take_home, gross? }) => promise
   onClearPayday, // (payday) => promise
+  initialDay = null, // phone: the day to open on, when the week has it
 }) {
   // One pop-up open at a time: the date of the lane it is open in
   const [openDay, setOpenDay] = useState(null);
@@ -53,7 +54,7 @@ export default function WeekBoard({
   const [openCard, setOpenCard] = useState(null);
   const [toast, setToast] = useState(null); // { id, message, kind: "shift" | "event", itemId }
   // Phone: the day shown under the week strip (the other six lanes are hidden)
-  const [pickedDay, setPickedDay] = useState(null);
+  const [pickedDay, setPickedDay] = useState(initialDay);
 
   const monday = getWeekStart(weekOf);
   const todayStr = toDateString(today);

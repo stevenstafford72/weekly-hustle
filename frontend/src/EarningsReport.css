@@ -1,23 +1,124 @@
-/* Weekly earnings report under the week board. Colors come from the theme
+/* The week's money ring under the week board. Colors come from the theme
    variables in index.css; the ring uses the accent. */
-/* Sits in the .reports row in App.css, next to the time report */
+/* Sits in the .reports row in App.css, next to the time ring. --ring-size is
+   set per screen size there. */
 .earnings {
-  flex: 1 1 0;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   color: var(--text);
 }
 
-.er-body {
+.er-block {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 28px;
+  gap: 10px;
+}
+
+.er-breakdown {
+  position: relative;
+}
+
+/* a round, see-through button over the ring */
+.er-hit {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.er-hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.er-dot--tips {
+  background: var(--tips);
+}
+
+.er-dot--earnings {
+  background: var(--accent);
+}
+
+.earnings:has(.er-ring--done) .er-dot--earnings {
+  background: var(--time-free);
+}
+
+/* Tips picked: the amount takes the tips color and the pay steps back */
+.er-ring--tips .er-ring-amount {
+  color: var(--tips);
+}
+
+.er-ring--tips .er-ring-fill {
+  opacity: 0.25;
+}
+
+/* Fixed, so opening it never makes the page longer or adds a scrollbar; its
+   spot on the screen is worked out on open (popPosition.js) */
+.er-pop {
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  left: 0;
+  width: 214px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px var(--shadow-color);
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.er-breakdown:has(.er-ring--done) .er-pop {
+  color: var(--time-free);
+}
+
+.er-pop li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+}
+
+.er-pop-name {
+  overflow-wrap: anywhere;
+}
+
+.er-pop-amount {
+  font-weight: 700;
+}
+
+.er-pop-tips {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tips);
 }
 
 .er-ring {
   position: relative;
-  width: 140px;
-  height: 140px;
+  width: var(--ring-size, 180px);
+  height: var(--ring-size, 180px);
   flex: none;
+}
+
+.er-ring svg {
+  width: 100%;
+  height: 100%;
 }
 
 .er-ring-track {
@@ -26,6 +127,10 @@
 
 .er-ring-fill {
   stroke: var(--accent);
+}
+
+.er-ring-tips {
+  stroke: var(--tips);
 }
 
 .er-ring-center {
@@ -39,79 +144,65 @@
 }
 
 .er-ring-amount {
-  font-size: 26px;
+  font-size: calc(var(--ring-size, 180px) * 0.2);
   font-weight: 700;
   letter-spacing: -0.03em;
 }
 
-.er-ring-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--accent);
-}
-
-.er-col {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.er-headline {
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.er-small {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--text-muted);
-}
-
-.er-accent {
-  color: var(--accent);
-}
-
-.er-line {
-  margin-top: 2px;
+.er-ring-caption {
   font-size: 13px;
-  line-height: 1.5;
   color: var(--text-muted);
 }
 
-.er-line b {
+/* The full amount is made: green ring, greyed inside, check under the amount */
+.er-ring--done .er-ring-track {
+  fill: var(--surface-2);
+}
+
+.er-ring--done .er-ring-fill {
+  stroke: var(--time-free);
+}
+
+.er-ring--done .er-ring-amount {
+  color: var(--time-free);
+}
+
+.er-ring-done {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
   font-weight: 600;
-  color: var(--text);
+  color: var(--time-free);
 }
 
-.er-eyebrow {
-  font-size: 12px;
+.er-ring-done svg {
+  width: 12px;
+  height: 12px;
+}
+
+.er-all {
+  margin-top: 10px;
+  text-align: center;
+  line-height: 1.35;
+}
+
+.er-all-title {
+  margin: 0;
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   color: var(--text-muted);
 }
 
-.er-eyebrow + .er-headline {
-  margin-top: 2px;
-}
-
-.er-rule {
-  height: 1px;
-  background: var(--border);
-}
-
-.er-vrule {
-  width: 1px;
-  align-self: stretch;
-  background: var(--border);
-}
-
-.er-total-amount {
-  margin-top: 2px;
-  font-size: 38px;
+.er-all-amount {
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.er-all-line {
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 .er-sample {
@@ -120,45 +211,20 @@
   color: var(--text-faint);
 }
 
-/* Loading skeleton: same footprint as the report so nothing jumps */
-.er-sk-ring,
-.er-sk-bar {
-  background: var(--surface-2);
-  border-radius: 8px;
-}
-
+/* Loading skeleton: same footprint as the ring so nothing jumps */
 .er-sk-ring {
-  width: 140px;
-  height: 140px;
+  width: var(--ring-size, 180px);
+  height: var(--ring-size, 180px);
   flex: none;
   border-radius: 50%;
-}
-
-.er-sk-bar {
-  width: 220px;
-  height: 20px;
-  margin: 8px 0;
-}
-
-.er-sk-wide {
-  width: 220px;
-  height: 26px;
-}
-
-.er-sk-big {
-  width: 160px;
-  height: 38px;
-}
-
-.er-skeleton .er-col {
-  min-width: 220px;
+  background: var(--surface-2);
 }
 
 .er-error {
   display: flex;
   align-items: center;
   gap: 16px;
-  min-height: 140px;
+  min-height: var(--ring-size, 180px);
   color: var(--text-muted);
 }
 
@@ -184,9 +250,57 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .er-skeleton {
+  .er-sk-ring {
     animation: er-pulse 1.4s ease-in-out infinite;
   }
+
+  /* From empty when the ring appears; the transition covers later changes */
+  .er-ring-fill {
+    animation: er-fill 1s ease-out;
+    transition: stroke-dashoffset 0.6s ease-out, stroke 0.4s ease;
+  }
+
+  .er-ring-tips {
+    animation: er-appear 0.4s ease 0.9s backwards;
+    transition: stroke-dasharray 0.6s ease-out, stroke-dashoffset 0.6s ease-out;
+  }
+
+  /* A finished week fills in the accent first, then turns green */
+  .er-ring--done .er-ring-fill {
+    animation: er-fill 1s ease-out, er-turn-green 0.4s ease 1s backwards;
+  }
+
+  .er-ring--done .er-ring-amount {
+    animation: er-text-green 0.4s ease 1s backwards;
+  }
+
+  .er-ring--done .er-ring-track,
+  .er-ring--done .er-ring-done {
+    animation: er-appear 0.4s ease 1s backwards;
+  }
+}
+
+@keyframes er-turn-green {
+  from {
+    stroke: var(--accent);
+  }
+}
+
+@keyframes er-text-green {
+  from {
+    color: var(--text);
+  }
+}
+
+@keyframes er-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* after a switch of view nothing plays its opening animation again */
+.er-ring.is-settled :is(.er-ring-amount, .er-ring-done, .er-ring-track, .er-ring-fill, .er-ring-tips) {
+  animation: none;
 }
 
 @keyframes er-pulse {
@@ -195,40 +309,8 @@
   }
 }
 
-/* Narrow screens: ring and hustle text on top, then the salary job, then the
-   week total, each part on its own row. */
-@media (max-width: 600px) {
-  .er-body {
-    flex-wrap: wrap;
-    gap: 24px;
+@keyframes er-fill {
+  from {
+    stroke-dashoffset: 100;
   }
-
-  .er-col {
-    flex: 1 1 200px;
-  }
-
-  .er-vrule {
-    display: none;
-  }
-
-  .er-skeleton .er-col {
-    min-width: 0;
-  }
-
-  .er-sk-wide,
-  .er-sk-bar {
-    max-width: 100%;
-  }
-
-  .er-total {
-    flex: 1 1 100%;
-    padding-top: 20px;
-    border-top: 1px solid var(--border);
-  }
-}
-
-.er-paydays {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }

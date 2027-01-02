@@ -28,13 +28,13 @@ def fill(client, today=TODAY):
     return response.json()["created"]
 
 
-def test_fill_creates_shifts_for_six_weeks(client, db, scheduled_job):
+def test_fill_creates_shifts_for_nine_weeks(client, db, scheduled_job):
     created = fill(client)
 
     rows = shifts_of(db, scheduled_job["id"])
-    assert created == len(rows) == 19
+    assert created == len(rows) == 28
     assert rows[0]["shift_date"] == date(2026, 12, 23)
-    assert rows[-1]["shift_date"] == date(2027, 2, 3)
+    assert rows[-1]["shift_date"] == date(2027, 2, 24)
     assert all(r["planned_minutes"] == 480 and r["auto_generated"] for r in rows)
     assert {r["shift_date"].weekday() for r in rows} == {0, 2, 4}
 
@@ -43,7 +43,7 @@ def test_fill_twice_adds_nothing(client, db, scheduled_job):
     fill(client)
 
     assert fill(client) == 0
-    assert len(shifts_of(db, scheduled_job["id"])) == 19
+    assert len(shifts_of(db, scheduled_job["id"])) == 28
 
 
 def test_fill_later_tops_up_only_the_new_days(client, db, scheduled_job):
@@ -51,8 +51,8 @@ def test_fill_later_tops_up_only_the_new_days(client, db, scheduled_job):
 
     created = fill(client, today="2026-12-30")
 
-    assert created == 3  # Feb 5, 8, 10
-    assert shifts_of(db, scheduled_job["id"])[-1]["shift_date"] == date(2027, 2, 10)
+    assert created == 3  # Feb 26, Mar 1, 3
+    assert shifts_of(db, scheduled_job["id"])[-1]["shift_date"] == date(2027, 3, 3)
 
 
 def test_a_deleted_shift_stays_deleted(client, db, scheduled_job):
@@ -122,7 +122,7 @@ def test_an_existing_shift_at_the_same_time_is_not_doubled(client, db, scheduled
         (scheduled_job["id"],),
     )
 
-    assert fill(client) == 18
+    assert fill(client) == 27
     assert len([r for r in shifts_of(db, scheduled_job["id"]) if r["shift_date"] == date(2026, 12, 23)]) == 1
 
 

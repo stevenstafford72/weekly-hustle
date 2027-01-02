@@ -35,19 +35,23 @@ I use this project to solve that problem for myself, and to practice and show my
 
 | Layer | Tool | What it checks | Where it runs |
 | --- | --- | --- | --- |
-| Frontend unit and component | Vitest | UI behavior, money and date logic | Locally |
-| Backend unit | pytest | Pay and schedule math, models, token checks | Locally |
-| API integration | pytest + PostgreSQL in Docker | Endpoints, user data isolation, migrations | Locally |
+| Frontend unit and component | Vitest | UI behavior, money and date logic | Locally and GitHub Actions |
+| Frontend lint and build | ESLint, Vite | Code rules and a clean production build | Locally and GitHub Actions |
+| Backend unit | pytest | Pay and schedule math, models, token checks | Locally and GitHub Actions |
+| API integration | pytest + PostgreSQL in Docker | Endpoints, user data isolation, migrations | Locally and GitHub Actions |
+| API auth and health | Bruno (`backend/api-tests`) | Every endpoint returns 401 without sign-in; server, speed and database are up; test-user login | Locally |
+| Schema drift | `schema_check.py` | The dev database matches `schema.sql` | GitHub Actions (nightly and on schema changes) |
 | End to end (UI) | Playwright, TypeScript | Sign-in page loads on the live site | GitHub Actions |
 | API | Playwright, TypeScript | `GET /jobs` without sign-in returns 401 | GitHub Actions |
 
-Playwright runs in Chromium and Firefox on every push and pull request to `main` and `dev`. CI starts the backend with a throwaway PostgreSQL service.
+On every push and pull request to `main` and `dev`, GitHub Actions runs the backend tests (pytest unit, then integration on a throwaway PostgreSQL service) and the frontend checks (lint, Vitest, build). Playwright runs last, in Chromium and Firefox, only if both pass.
 
 ### Next
 
-- 401 checks for every protected endpoint
-- Signed-in API tests
-- Run Vitest and pytest in CI
+- Run the Bruno checks that need no sign-in in GitHub Actions
+- Ownership checks: one user cannot read or change another user's data
+- Signed-in API tests in CI (needs database changes shipped from Git, #114)
+- Prod schema drift check (#118)
 - Test plan, bug reports and exploratory testing
 - Performance testing
 

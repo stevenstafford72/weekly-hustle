@@ -1,0 +1,45 @@
+info:
+  name: Jobs Update Blocked without login
+  type: http
+  seq: 3
+
+http:
+  method: put
+  url: http://127.0.0.1:8000/jobs/1
+  headers:
+    - name: accept
+      value: "*/*"
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "name": "string",
+        "job_type": "other",
+        "pay_type": "salary",
+        "hourly_rate": 0,
+        "salary_amount": 0,
+        "job_type_detail": "string",
+        "gets_tips": false,
+        "color": "string",
+        "notes": "",
+        "usual_start": "05:29:28.748Z",
+        "usual_end": "05:29:28.748Z",
+        "work_days": [
+          0
+        ],
+        "pay_frequency": "per_shift",
+        "last_payday": "2026-12-29",
+        "check_take_home": 0,
+        "check_gross": 0,
+        "tips_paid": "none"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

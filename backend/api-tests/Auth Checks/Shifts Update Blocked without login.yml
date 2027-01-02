@@ -1,0 +1,34 @@
+info:
+  name: Shifts Update Blocked without login
+  type: http
+  seq: 9
+
+http:
+  method: patch
+  url: "{{app_URL}}shifts/1"
+  headers:
+    - name: accept
+      value: "*/*"
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "actual_minutes": 60
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"
+      description: Return 401 without login
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

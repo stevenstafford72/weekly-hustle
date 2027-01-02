@@ -1,0 +1,42 @@
+info:
+  name: Shifts Create Blocked without login
+  type: http
+  seq: 7
+
+http:
+  method: post
+  url: "{{app_URL}}shifts"
+  headers:
+    - name: accept
+      value: "*/*"
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "job_id": 1,
+        "shift_date": "2026-12-29",
+        "start_time": "09:00:00",
+        "end_time": "17:00:00",
+        "planned_minutes": 480,
+        "actual_minutes": 0,
+        "pay_amount": 0,
+        "tips": 0,
+        "status": "planned"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"
+      description: Return 401 without login
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

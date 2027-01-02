@@ -1,0 +1,26 @@
+info:
+  name: Jobs Last Shift Blocked without login
+  type: http
+  seq: 5
+
+http:
+  method: get
+  url: "{{app_URL}}jobs/1/last-shift?before=2026-12-29"
+  headers:
+    - name: accept
+      value: "*/*"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"
+      description: Return 401 without login
+
+settings:
+  encodeUrl: false
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

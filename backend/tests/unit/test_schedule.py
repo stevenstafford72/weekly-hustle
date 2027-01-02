@@ -1,10 +1,20 @@
-from datetime import date, time
+from datetime import date, time, timedelta
 
 from schedule import SCHEDULE_WEEKS, schedule_dates, shift_minutes
 
 
-def test_schedule_fills_six_weeks():
-    assert SCHEDULE_WEEKS == 6
+def test_schedule_fills_nine_weeks():
+    assert SCHEDULE_WEEKS == 9
+
+
+def test_the_filled_weeks_always_cover_next_month():
+    day = date(2026, 1, 1)
+    while day <= date(2028, 12, 31):
+        # the first day of the month after next, minus one = next month's last day
+        months = day.year * 12 + day.month - 1 + 2
+        next_month_end = date(months // 12, months % 12 + 1, 1) - timedelta(days=1)
+        assert day + timedelta(weeks=SCHEDULE_WEEKS) >= next_month_end, day
+        day += timedelta(days=1)
 
 
 def test_schedule_dates_picks_only_the_chosen_weekdays():

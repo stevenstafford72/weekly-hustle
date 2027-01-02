@@ -5,7 +5,6 @@ import {
   sampleScenario,
   sampleStatus,
   sampleSummary,
-  visibleSections,
 } from "./earnings";
 
 // Friday 2026-12-18, so the current week starts Monday 2026-12-14
@@ -114,26 +113,6 @@ describe("sampleSummary", () => {
       expect(s.total.planned_cents).toBe(s.hustle.planned_cents + (s.salary?.planned_cents ?? 0));
       expect(s.total.made_cents).toBe(s.hustle.made_cents + (s.salary?.made_cents ?? 0));
     }
-  });
-});
-
-describe("visibleSections", () => {
-  const sections = (scenario) => visibleSections(sampleSummary(CURRENT, { today, scenario }));
-
-  it("shows everything for a normal week", () => {
-    expect(sections(null)).toEqual({ ring: true, salary: true, hustleEmpty: false });
-  });
-
-  it("hides the salary section without a salary job", () => {
-    expect(sections("no-salary")).toEqual({ ring: true, salary: false, hustleEmpty: false });
-  });
-
-  it("hides the ring when there is only a salary job", () => {
-    expect(sections("salary-only")).toEqual({ ring: false, salary: true, hustleEmpty: false });
-  });
-
-  it("shows an empty ring with a hint when there is nothing", () => {
-    expect(sections("empty")).toEqual({ ring: true, salary: false, hustleEmpty: true });
   });
 });
 
