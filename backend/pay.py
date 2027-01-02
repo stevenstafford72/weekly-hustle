@@ -85,6 +85,7 @@ def week_summary(start: date, end: date, jobs: list[dict], shifts: list[dict], t
                     "job_name": job.get("name"),
                     "amount_cents": 0,
                     "tips_cents": 0,
+                    "tips_made_cents": 0,
                     "tips_on_check": job.get("tips_paid") == "check",
                 },
             )
@@ -92,6 +93,8 @@ def week_summary(start: date, end: date, jobs: list[dict], shifts: list[dict], t
             # the amount is the pay alone; cash tips are in `cents` too
             line["amount_cents"] += cents - (tips if job.get("tips_paid") == "cash" else 0)
             line["tips_cents"] += tips
+            if is_made(shift, today):
+                line["tips_made_cents"] += tips
 
     parts = [hustle] + ([salary] if salary else [])
     return {

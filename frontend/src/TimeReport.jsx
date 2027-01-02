@@ -2,7 +2,6 @@ import { useId, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import "./TimeReport.css";
 import {
-  HOURS_IN_WEEK,
   MAX_SLEEP,
   MIN_SLEEP,
   PARTS,
@@ -10,6 +9,7 @@ import {
   formatHours,
   ringSegments,
 } from "./time";
+import PillNav from "./PillNav";
 
 // Same shape as the earnings ring (EarningsRing.jsx), split into parts
 const SIZE = 140;
@@ -19,22 +19,23 @@ const CIRCLE = { cx: SIZE / 2, cy: SIZE / 2, r: RADIUS, pathLength: 100 };
 
 const TITLE = <h2 className="report-title">Time Breakdown</h2>;
 
-function ringLabel(hours) {
+function ringLabel(hours, period) {
   const n = (value) => Number(value.toFixed(1));
   const label =
-    `Time this week: ${n(hours.free)} hours free, ${n(hours.work)} work, ` +
-    `${n(hours.events)} events, ${n(hours.sleep)} sleep, out of ${HOURS_IN_WEEK}`;
+    `Time this ${period}: ${n(hours.free)} hours free, ${n(hours.work)} work, ` +
+    `${n(hours.events)} events, ${n(hours.sleep)} sleep, out of ${hours.days * 24}`;
   return hours.over > 0 ? `${label}. Over-scheduled by ${n(hours.over)} hours` : label;
 }
 
-// The week's 168 hours as one ring: work, events, sleep and free. The middle
+// The hours of a week or month as one ring: work, events, sleep and free. The middle
 // shows the picked part (work to begin with), picked on the ring or on the pill
 // below. It only draws the hours it is given (see time.js).
 export default function TimeReport({
   hours,
   sleepPerNight,
   onSleepChange,
-  weekStart,
+  periodStart,
+  period = "week",
   loading = false,
   initialSelected = "work",
 }) {
@@ -43,22 +44,21 @@ export default function TimeReport({
 
   if (loading) {
     return (
-      <section className="time-report" aria-label="Time this week" aria-busy="true">
+      <section className="time-report" aria-label={`Time this ${period}`} aria-busy="true">
         {TITLE}
         <div className="tr-sk-ring" aria-hidden="true" />
       </section>
     );
   }
 
-  const view = centerView(hours, selected);
-  const picked = PARTS.findIndex((p) => p.key === selected);
+  const view = centerView(hours, selected, period);
 
   return (
-    <section className="time-report" aria-label="Time this week">
+    <section className="time-report" aria-label={`Time this ${period}`}>
       {TITLE}
       <div className="tr-ring">
-        {/* keyed by week, so another week sweeps in from empty again */}
-        <svg key={weekStart} viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={ringLabel(hours)}>
+        {/* keyed by start date, so another week or month sweeps in from empty */}
+        <svg key={periodStart} viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={ringLabel(hours, period)}>
           <g transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`} fill="none" strokeWidth={STROKE}>
             <mask id={maskId}>
               <circle className="tr-sweep" {...CIRCLE} stroke="white" strokeWidth={STROKE * 2} strokeDasharray="100" />
@@ -110,22 +110,12 @@ export default function TimeReport({
           )}
         </div>
       </div>
-      <div className="tr-key">
-        {/* slides under the picked word */}
-        <span className="tr-slider" style={{ transform: `translateX(${picked * 100}%)` }} aria-hidden="true" />
-        {PARTS.map(({ key, label }) => (
-          <button
-            type="button"
-            key={key}
-            className="tr-key-item"
-            aria-pressed={selected === key}
-            onClick={() => setSelected(key)}
-          >
-            <i className={`tr-dot tr-part--${key}`} />
-            {label}
-          </button>
-        ))}
-      </div>
+      <PillNav
+        label="Part of the time"
+        options={PARTS.map(({ key, label }) => ({ key, label, dot: `tr-part--${key}` }))}
+        picked={selected}
+        onPick={setSelected}
+      />
     </section>
   );
 }

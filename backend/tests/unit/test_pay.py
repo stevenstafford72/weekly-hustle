@@ -229,3 +229,14 @@ def test_the_breakdown_lists_each_hustle_job_with_pay_and_tips_apart():
     assert (club["tips_cents"], club["tips_on_check"]) == (500, True)
     # pay plus the cash tips is what the ring totals; tips on a paycheck are not in it
     assert cafe["amount_cents"] + club["amount_cents"] + cafe["tips_cents"] == result["hustle"]["planned_cents"]
+
+
+def test_the_breakdown_counts_tips_of_made_shifts_apart():
+    shifts = [
+        shift(shift_date=date(2026, 12, 21), tips=Decimal("12")),  # past: made
+        shift(shift_date=date(2026, 12, 25), tips=Decimal("8")),  # future
+    ]
+    result = week_summary(date(2026, 12, 21), date(2026, 12, 27), [job(tips_paid="cash")], shifts, TODAY)
+
+    line = result["breakdown"][0]
+    assert (line["tips_cents"], line["tips_made_cents"]) == (2000, 1200)

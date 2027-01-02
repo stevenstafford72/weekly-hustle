@@ -1,0 +1,398 @@
+/* Month calendar. Colors come from the theme variables in index.css; a job's
+   mark uses its own color (--bar-color). It grows to the height it is given. */
+.month {
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+}
+
+.month-grid {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.month-names,
+.month-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.month-names span {
+  padding: 4px 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.month-week {
+  flex: 1 0 52px;
+  border-top: 1px solid var(--border);
+}
+
+/* date and payday on top, then the dots, salary lines along the bottom */
+.month-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px 0 4px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.month-day.is-first {
+  border-left: 0;
+}
+
+.month-week:last-child .month-day.is-first {
+  border-bottom-left-radius: 11px;
+}
+
+.month-week:last-child .month-day.is-last {
+  border-bottom-right-radius: 11px;
+}
+
+.month-day.is-outside {
+  color: var(--text-faint);
+}
+
+/* days gone by: done, so everything on them is grey */
+.month-day.is-past {
+  background: var(--bg);
+  color: var(--text-faint);
+}
+
+.month-day.is-past .month-mark {
+  --mark-color: var(--border-hover);
+}
+
+.month-day.is-past .month-pay {
+  color: var(--surface);
+}
+
+.month-day:hover,
+.month-day.is-picked {
+  background: var(--surface-2);
+}
+
+.month-day:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.month-day-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 5px;
+}
+
+.month-date {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 10px;
+}
+
+.month-day.is-today .month-date {
+  background: var(--accent-fill);
+  color: var(--hustle-ink);
+  font-weight: 700;
+}
+
+.month-dots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 0 4px;
+}
+
+.month-more {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.month-lines {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+}
+
+.month-line-gap,
+.month-line {
+  height: 8px;
+}
+
+.month-mark {
+  position: relative;
+}
+
+/* the mark is a little bigger than what is drawn, so it is easy to hover */
+.month-mark--dot {
+  width: 13px;
+  height: 13px;
+}
+
+.month-mark--dot::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: var(--mark-color);
+}
+
+.month-line {
+  margin: 0 -1px;
+}
+
+.month-line::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 0;
+  left: 0;
+  height: 3px;
+  background: var(--mark-color);
+}
+
+.month-line.starts::before {
+  left: 6px;
+  border-radius: 2px 0 0 2px;
+}
+
+.month-line.ends::before {
+  right: 6px;
+  border-radius: 0 2px 2px 0;
+}
+
+.month-line.starts.ends::before {
+  border-radius: 2px;
+}
+
+.month-pay {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--mark-color);
+  color: var(--payday-ink);
+}
+
+.month-pay svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+}
+
+/* Hovering any mark names it */
+@media (hover: hover) {
+  .month-mark[data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    z-index: 35;
+    bottom: calc(100% + 4px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--text);
+    color: var(--bg);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* at the edges the name opens inward */
+  .month-day.is-first .month-mark[data-tip]:hover::after {
+    left: 0;
+    transform: none;
+  }
+
+  .month-day.is-last .month-mark[data-tip]:hover::after {
+    right: 0;
+    left: auto;
+    transform: none;
+  }
+}
+
+.month-color--job {
+  --mark-color: var(--bar-color);
+}
+
+.month-color--plain {
+  --mark-color: var(--text-muted);
+}
+
+.month-color--events {
+  --mark-color: var(--event-fill);
+}
+
+.month-color--payday {
+  --mark-color: var(--payday-fill);
+}
+
+.month-dot,
+.month-swatch {
+  display: inline-block;
+  flex: none;
+  background: var(--mark-color);
+}
+
+.month-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.month-swatch {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.month-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.month-key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.month-pop {
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  left: 0;
+  width: 230px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px var(--shadow-color);
+  font-size: 13px;
+}
+
+.month-pop-date {
+  font-weight: 600;
+}
+
+.month-pop ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.month-pop li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.month-pop-name {
+  overflow-wrap: anywhere;
+}
+
+.month-pop-time {
+  grid-column: 2 / -1;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.month-pop-empty {
+  margin-top: 6px;
+  color: var(--text-muted);
+}
+
+.month-pop-open {
+  width: 100%;
+  min-height: 36px;
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.month-pop-open:hover {
+  border-color: var(--border-hover);
+}
+
+@media (max-width: 600px) {
+  .month {
+    margin: 0 8px;
+  }
+
+  .month-week {
+    flex-basis: 44px;
+  }
+
+  .month-day {
+    gap: 1px;
+    padding: 2px 0 3px;
+  }
+
+  .month-day-top {
+    min-height: 18px;
+    padding: 0 3px;
+  }
+
+  .month-dots {
+    padding: 0 2px;
+  }
+
+  .month-mark--dot {
+    width: 11px;
+    height: 11px;
+  }
+
+  .month-pay {
+    width: 16px;
+    height: 16px;
+  }
+
+  .month-key {
+    gap: 2px 12px;
+    margin-bottom: 6px;
+  }
+
+  .month-pop-open {
+    min-height: 44px;
+  }
+}

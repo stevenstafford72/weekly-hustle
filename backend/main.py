@@ -412,7 +412,7 @@ def create_shift(shift: ShiftCreate, conn: DbConn, user: CurrentUser):
 
 @app.post("/schedule/fill")
 def fill_schedule(conn: DbConn, user: CurrentUser, today: date | None = None):
-    """Create real shifts from each job's weekly schedule, six weeks ahead of `today`.
+    """Create real shifts from each job's weekly schedule, nine weeks ahead of `today`.
 
     Called whenever the app opens or a week is shown, so the schedule is never
     behind. It only ever adds: a generated shift the user deleted stays deleted,

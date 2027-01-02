@@ -1,12 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import TimeReport from "./TimeReport";
-import { weekHours } from "./time";
+import { timeSplit } from "./time";
 
 const shift = (hours, pay_type = "hourly") => ({ planned_minutes: hours * 60, pay_type });
 const render = (shifts, props = {}) =>
   renderToStaticMarkup(
-    <TimeReport hours={weekHours(shifts)} sleepPerNight={7} weekStart="2026-12-28" {...props} />
+    <TimeReport hours={timeSplit(shifts)} sleepPerNight={7} periodStart="2026-12-28" {...props} />
   );
 
 describe("TimeReport", () => {
@@ -77,5 +77,16 @@ describe("TimeReport", () => {
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain("tr-sk-ring");
     expect(html).not.toContain("119h");
+  });
+});
+
+describe("TimeReport for a month", () => {
+  it("says month and counts the month's hours", () => {
+    const html = renderToStaticMarkup(
+      <TimeReport hours={timeSplit([], [], { days: 31 })} sleepPerNight={7} periodStart="2027-01-01" period="month" />
+    );
+
+    expect(html).toContain('aria-label="Time this month"');
+    expect(html).toContain("out of 744");
   });
 });

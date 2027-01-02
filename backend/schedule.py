@@ -6,8 +6,9 @@ Days of the week are numbers, Monday = 0 ... Sunday = 6 (Python's date.weekday()
 
 from datetime import date, time, timedelta
 
-# How far ahead real shifts are created from a job's weekly schedule
-SCHEDULE_WEEKS = 6
+# How far ahead real shifts are created from a job's weekly schedule. Nine weeks
+# always covers all of next month, so the month view's projection is complete.
+SCHEDULE_WEEKS = 9
 
 
 def schedule_dates(work_days: list[int], first: date, last: date) -> list[date]:

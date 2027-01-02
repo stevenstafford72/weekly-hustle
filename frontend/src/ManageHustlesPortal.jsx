@@ -445,7 +445,7 @@ function JobForm({ initial, jobs, isNew, busy, error, onSave, onDelete, onCancel
           </div>
           <p className="hm-hint hm-usual-hint">
             {form.work_days.length > 0
-              ? `Shifts are added for you every ${describeDays(form.work_days)}, six weeks ahead. Delete or change any of them on the board.`
+              ? `Shifts are added for you every ${describeDays(form.work_days)}, nine weeks ahead. Delete or change any of them on the board.`
               : "One tap on this hustle in a day's + adds a shift with these hours. Pick days to have them added for you."}
             {form.work_days.length > 0 && form.pay_type === "salary"
               ? ` Your salary is split over ${form.work_days.length} work ${form.work_days.length === 1 ? "day" : "days"} a week.`

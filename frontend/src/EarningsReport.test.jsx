@@ -80,7 +80,7 @@ describe("EarningsReport", () => {
 
     expect(html).toContain("er-ring--done");
     expect(html).toContain("Completed");
-    expect(html).toContain('aria-label="$612 earned of $549 projected, completed"');
+    expect(html).toContain('aria-label="$612 earned of $549 projected, $20 of it tips, completed"');
   });
 
   it("is not completed while money is left, or with no shifts", () => {
@@ -105,7 +105,7 @@ describe("EarningsReport", () => {
   });
 
   it("labels the ring for screen readers", () => {
-    expect(render()).toContain('aria-label="$180 earned of $549 projected"');
+    expect(render()).toContain('aria-label="$180 earned of $549 projected, $20 of it tips"');
   });
 
   it("shows a skeleton while loading, without numbers", () => {
@@ -151,5 +151,106 @@ describe("EarningsBreakdown", () => {
 
   it("is just the ring when there is nothing to break down", () => {
     expect(draw({ jobs: [] })).toBe("<span>ring</span>");
+  });
+});
+
+describe("tips on the ring", () => {
+  const draw = (made_cents, breakdown) =>
+    renderToStaticMarkup(
+      <EarningsReport
+        summary={{ start: "2026-12-14", hustle: { planned_cents: 20000, made_cents, shifts: 2 }, breakdown }}
+      />
+    );
+  const line = (tips, extra = {}) => ({ job_id: 1, job_name: "Courier", amount_cents: 18000, tips_cents: tips, tips_made_cents: tips, ...extra });
+
+  it("draws the made tips as the last piece of the fill", () => {
+    const html = draw(10000, [line(2000)]);
+
+    expect(html).toContain('class="er-ring-tips"');
+    expect(html).toContain('stroke-dasharray="10 90"');
+    expect(html).toContain('stroke-dashoffset="-40"'); // 40% pay, then 10% tips
+    expect(html).toContain("$20 of it tips");
+  });
+
+  it("draws no tips piece without tips, before any is made, or for tips on a paycheck", () => {
+    for (const html of [draw(10000, [line(0)]), draw(0, [line(2000)]), draw(10000, [line(2000, { tips_on_check: true })])]) {
+      expect(html).not.toContain("er-ring-tips");
+    }
+  });
+});
+
+describe("the Tips | Earnings pill", () => {
+  const line = (job_id, tips_cents, extra = {}) => ({
+    job_id,
+    job_name: "Courier",
+    amount_cents: 9000,
+    tips_cents,
+    tips_made_cents: tips_cents,
+    ...extra,
+  });
+  const draw = (breakdown, props) =>
+    renderToStaticMarkup(
+      <EarningsReport
+        summary={{ start: "2026-12-14", hustle: { planned_cents: 20000, made_cents: 20000, shifts: 2 }, breakdown }}
+        {...props}
+      />
+    );
+
+  it("has Tips on the left and starts on Earnings", () => {
+    const html = draw([line(1, 2000)]);
+
+    expect(html.indexOf(">Tips</button>")).toBeLessThan(html.indexOf(">Earnings</button>"));
+    expect(html).toContain("translateX(100%)");
+    expect(html).toContain('<div class="er-ring-amount">$200</div>');
+  });
+
+  it("shows all the tips in the ring when Tips is picked", () => {
+    const html = draw([line(1, 2000), line(2, 500, { tips_on_check: true })], { initialView: "tips" });
+
+    expect(html).toContain("er-ring--tips");
+    expect(html).toContain('<div class="er-ring-amount">$25</div>');
+    expect(html).toContain("$5 on paycheck");
+    expect(html).toContain('aria-label="$25 in tips"');
+    expect(html).not.toContain("Completed");
+  });
+
+  it("says so when there are no tips", () => {
+    expect(draw([line(1, 0)], { initialView: "tips" })).toContain("No tips yet");
+  });
+});
+
+describe("EarningsReport for a month", () => {
+  const month = (scenario, props) =>
+    renderToStaticMarkup(
+      <EarningsReport summary={sampleSummary("2026-12-14", { today, scenario })} period="month" showTotal {...props} />
+    );
+
+  it("keeps salary out of the ring and adds it to the total below", () => {
+    const html = month();
+
+    expect(html).toContain('<div class="er-ring-amount">$549</div>');
+    expect(html).toContain("All earnings this month");
+    expect(html).toContain('<div class="er-all-amount">$1,704</div>');
+    expect(html).toContain("$873 earned");
+    expect(html).toContain("$549 hustles · $1,155 salary");
+  });
+
+  it("has no total section without salary", () => {
+    expect(month("no-salary")).not.toContain("All earnings");
+  });
+
+  it("does not claim there are no shifts in a salary-only month", () => {
+    const html = month("salary-only");
+
+    expect(html).toContain("No hustle shifts");
+    expect(html).toContain('<div class="er-all-amount">$1,155</div>');
+  });
+
+  it("names the month in the error line", () => {
+    expect(month(null, { status: "error" })).toContain("Couldn&#x27;t load this month&#x27;s earnings.");
+  });
+
+  it("is not added to the week", () => {
+    expect(renderToStaticMarkup(<EarningsReport summary={sampleSummary("2026-12-14", { today })} />)).not.toContain("All earnings");
   });
 });

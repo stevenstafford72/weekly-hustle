@@ -1,5 +1,5 @@
 // The days of the week a hustle is worked (jobs.work_days: 0 = Monday ... 6 = Sunday).
-// With days and usual hours the backend creates the shifts six weeks ahead
+// With days and usual hours the backend creates the shifts nine weeks ahead
 // (POST /schedule/fill). Unit-tested in workDays.test.js.
 
 export const WEEKDAYS = [
