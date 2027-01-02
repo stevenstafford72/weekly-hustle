@@ -40,20 +40,6 @@ export function ringFraction(madeCents, plannedCents) {
   return Math.min(1, Math.max(0, madeCents / plannedCents));
 }
 
-// Which parts of the report to draw.
-// - no salary job: the salary section is hidden
-// - only a salary job (no hustle shifts): the ring is hidden
-// - no hustle shifts at all: the ring shows empty with a hint
-export function visibleSections(summary) {
-  const hasSalary = Boolean(summary.salary);
-  const hasHustle = summary.hustle.shifts > 0;
-  return {
-    ring: hasHustle || !hasSalary,
-    salary: hasSalary,
-    hustleEmpty: !hasHustle && !hasSalary,
-  };
-}
-
 function withTotal(start, end, hustle, salary) {
   return {
     start,
