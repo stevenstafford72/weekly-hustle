@@ -9,6 +9,7 @@
 //   hustle: { planned_cents, made_cents, shifts }, // hourly and per-gig jobs
 //   salary: null | { workday_cents, planned_cents, made_cents, shifts },
 //   total:  { planned_cents, made_cents },
+//   breakdown: [{ job_id, job_name, amount_cents, tips_cents, tips_on_check }],
 // }
 
 import { getWeekRange } from "./week";
@@ -40,12 +41,23 @@ export function ringFraction(madeCents, plannedCents) {
   return Math.min(1, Math.max(0, madeCents / plannedCents));
 }
 
+// Splits the sample hustle money over two example jobs
+function sampleBreakdown({ planned_cents }) {
+  if (!planned_cents) return [];
+  const first = Math.round(planned_cents * 0.6);
+  return [
+    { job_id: 1, job_name: "Sample Cafe", amount_cents: first - 2000, tips_cents: 2000, tips_on_check: false },
+    { job_id: 2, job_name: "Sample Courier", amount_cents: planned_cents - first, tips_cents: 0, tips_on_check: false },
+  ];
+}
+
 function withTotal(start, end, hustle, salary) {
   return {
     start,
     end,
     hustle,
     salary,
+    breakdown: sampleBreakdown(hustle),
     total: {
       planned_cents: hustle.planned_cents + (salary?.planned_cents ?? 0),
       made_cents: hustle.made_cents + (salary?.made_cents ?? 0),

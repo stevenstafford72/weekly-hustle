@@ -1,8 +1,9 @@
 import "./EarningsReport.css";
+import EarningsBreakdown from "./EarningsBreakdown";
 import EarningsRing from "./EarningsRing";
 import { formatMoney } from "./earnings";
 
-const TITLE = <h2 className="er-title">Projected Earnings</h2>;
+const TITLE = <h2 className="report-title">Projected Earnings</h2>;
 
 // The week's money under the board, as one ring: what the shifts will pay if all
 // are worked, filled by what is made so far. Hourly and per-shift jobs only: a
@@ -44,13 +45,10 @@ export default function EarningsReport({ summary, status = "ready", onRetry, isS
     <section className="earnings" aria-label="Weekly earnings">
       <div className="er-block">
         {TITLE}
-        {/* keyed by week, so another week sweeps up from 0 again */}
-        <EarningsRing
-          key={summary.start}
-          projectedCents={hustle.planned_cents}
-          madeCents={hustle.made_cents}
-          caption={caption}
-        />
+        {/* keyed by week, so another week sweeps up from 0 again and closes the pop-up */}
+        <EarningsBreakdown key={summary.start} jobs={summary.breakdown ?? []}>
+          <EarningsRing projectedCents={hustle.planned_cents} madeCents={hustle.made_cents} caption={caption} />
+        </EarningsBreakdown>
       </div>
       {isSample && <div className="er-sample">Sample data</div>}
     </section>

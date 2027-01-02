@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import EarningsBreakdown from "./EarningsBreakdown";
 import EarningsReport from "./EarningsReport";
 import { sampleSummary } from "./earnings";
 
@@ -119,5 +120,36 @@ describe("EarningsReport", () => {
     expect(html).toContain('role="alert"');
     expect(html).toContain("Couldn&#x27;t load this week&#x27;s earnings.");
     expect(html).toContain(">Retry</button>");
+  });
+});
+
+describe("EarningsBreakdown", () => {
+  const jobs = [
+    { job_id: 1, job_name: "Sams Club", amount_cents: 12000, tips_cents: 1500, tips_on_check: false },
+    { job_id: 2, job_name: "Courier", amount_cents: 4200, tips_cents: 0, tips_on_check: false },
+  ];
+  const draw = (props) =>
+    renderToStaticMarkup(
+      <EarningsBreakdown jobs={jobs} {...props}>
+        <span>ring</span>
+      </EarningsBreakdown>
+    );
+
+  it("is a closed button over the ring until tapped", () => {
+    const html = draw();
+
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain("Sams Club");
+  });
+
+  it("lists each job with its amount and tips when open", () => {
+    const html = draw({ initialOpen: true });
+
+    for (const text of ["Sams Club", "$120", "+ $15 tips", "Courier", "$42"]) expect(html).toContain(text);
+    expect(html.match(/er-pop-tips/g)).toHaveLength(1); // no line for a job without tips
+  });
+
+  it("is just the ring when there is nothing to break down", () => {
+    expect(draw({ jobs: [] })).toBe("<span>ring</span>");
   });
 });

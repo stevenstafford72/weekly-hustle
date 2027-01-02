@@ -11,7 +11,7 @@ import { toHHMM } from "./timePicker";
 import EarningsReport from "./EarningsReport";
 import TimeReport from "./TimeReport";
 import WeekRange from "./WeekRange";
-import { weekHours } from "./time";
+import { clampSleep, loadSleep, saveSleep, weekHours } from "./time";
 import { sampleScenario, sampleStatus, sampleSummary } from "./earnings";
 
 import "./App.css";
@@ -20,8 +20,8 @@ import "./App.css";
 function App({ email }) {
   const [shifts, setShifts] = useState([]);
   const [jobs, setJobs] = useState([]);
-  // Blocked time for the shown week. Only the board uses it: the reports
-  // get shifts only, so events never change money or work hours.
+  // Blocked time for the shown week. The board and the time report use it;
+  // events never change money or work hours.
   const [events, setEvents] = useState([]);
   const [showManageHustles, setShowManageHustles] = useState(false);
   const [weekRange, setWeekRange] = useState(getWeekRange());
@@ -29,7 +29,17 @@ function App({ email }) {
   const [loadedStart, setLoadedStart] = useState(null);
 
   const { start, end } = weekRange;
-  const hours = useMemo(() => weekHours(shifts), [shifts]);
+  const [sleepPerNight, setSleepPerNight] = useState(() => loadSleep());
+  const hours = useMemo(
+    // events of the week just left stay in state until the new ones load
+    () => weekHours(shifts, events.filter((e) => e.event_date >= start && e.event_date <= end), { sleepPerNight }),
+    [shifts, events, start, end, sleepPerNight]
+  );
+  function handleSleepChange(value) {
+    const next = clampSleep(value);
+    setSleepPerNight(next);
+    saveSleep(next);
+  }
   // Real money from GET /weekly-summary. "?sample=..." in the URL still previews
   // the sample scenarios for design work.
   const sampleMode = /[?&]sample=/.test(window.location.search);
@@ -237,8 +247,13 @@ function App({ email }) {
           onRetry={() => (sampleMode ? window.location.assign(window.location.pathname) : retrySummary())}
           isSample={sampleMode}
         />
-        <div className="reports-divider" />
-        <TimeReport hours={hours} loading={loadedStart !== start} />
+        <TimeReport
+          hours={hours}
+          sleepPerNight={sleepPerNight}
+          onSleepChange={handleSleepChange}
+          weekStart={start}
+          loading={loadedStart !== start}
+        />
       </div>
     </div>
   );

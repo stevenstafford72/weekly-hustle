@@ -1,13 +1,12 @@
 /* The week's money ring under the week board. Colors come from the theme
    variables in index.css; the ring uses the accent. */
-/* Sits in the .reports row in App.css, next to the time report */
+/* Sits in the .reports row in App.css, next to the time ring. --ring-size is
+   set per screen size there. */
 .earnings {
-  flex: 1 1 0;
   min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   color: var(--text);
 }
 
@@ -18,18 +17,74 @@
   gap: 10px;
 }
 
-.er-title {
+.er-breakdown {
+  position: relative;
+}
+
+/* a round, see-through button over the ring */
+.er-hit {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.er-hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.er-pop {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 190px;
   margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--text);
+  padding: 10px 12px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px var(--shadow-color);
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.er-breakdown:has(.er-ring--done) .er-pop {
+  color: var(--time-free);
+}
+
+.er-pop li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+}
+
+.er-pop-name {
+  overflow-wrap: anywhere;
+}
+
+.er-pop-amount {
+  font-weight: 700;
+}
+
+.er-pop-tips {
+  grid-column: 1 / -1;
+  font-size: 11px;
 }
 
 .er-ring {
   position: relative;
-  width: 180px;
-  height: 180px;
+  width: var(--ring-size, 180px);
+  height: var(--ring-size, 180px);
   flex: none;
 }
 
@@ -102,8 +157,8 @@
 
 /* Loading skeleton: same footprint as the ring so nothing jumps */
 .er-sk-ring {
-  width: 180px;
-  height: 180px;
+  width: var(--ring-size, 180px);
+  height: var(--ring-size, 180px);
   flex: none;
   border-radius: 50%;
   background: var(--surface-2);
@@ -113,7 +168,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  min-height: 140px;
+  min-height: var(--ring-size, 180px);
   color: var(--text-muted);
 }
 

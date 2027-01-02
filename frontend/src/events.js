@@ -1,5 +1,5 @@
 // Event helpers. Events are blocked time (title, date, start time, length) and
-// never carry money, so they stay out of the earnings and time reports.
+// never carry money, so they stay out of the earnings report (the time report counts them).
 // Unit-tested in events.test.js.
 
 const DAY = 24 * 60;
